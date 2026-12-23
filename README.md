@@ -104,10 +104,6 @@ Node.js and Express server, React and Tailwind CSS interface, rooms shared throu
 
 **Add a question**: write one more function in `CATEGORIES` (`questions.js`). It returns `null` when data is missing. Its texts are written in both languages: `t('Qui possède {jeu} ?', 'Who owns {jeu}?', { jeu })`. For wrong answers, use `proches()` (similar games) instead of a random pick. The data already used, and what is left to explore, is listed in [docs/donnees-steam.md](docs/donnees-steam.md) (in French).
 
-## Author
-
-[lenyet](https://github.com/nleyet).
-
 ## License
 
 [AGPL-3.0](LICENSE). You may reuse and modify the code, provided you publish your changes under the same license, including when you offer it as an online service.
