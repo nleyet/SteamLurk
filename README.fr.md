@@ -25,7 +25,7 @@ Qui a écrit cette évaluation ? Qui a la plus grande part de jeux jamais lancé
 
 1. Connectez-vous avec Steam.
 2. Créez un salon et envoyez le lien ou le code à vos amis.
-3. L'hôte choisit le nombre de questions (de 5 à 25) et le temps pour répondre (de 10 à 30 secondes). Par défaut : 15 questions de 15 secondes.
+3. L'hôte choisit le nombre de questions (de 5 à 25) et le temps pour répondre (de 10 à 30 secondes). Par défaut : 15 questions de 15 secondes. Il peut aussi bannir des thèmes de questions.
 4. Répondez, le plus vite possible.
 
 Pour que le jeu puisse poser des questions sur vous, le réglage « Détails des jeux » doit être public dans vos [paramètres de confidentialité Steam](https://steamcommunity.com/my/edit/settings). Avec un profil privé, vous pouvez jouer quand même, mais très peu de questions vous concerneront.

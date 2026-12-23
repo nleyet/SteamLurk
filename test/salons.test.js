@@ -7,6 +7,7 @@ installer();
 const steam = require('../steam');
 const { stockageMemoire, stockageRedis, choisirStockage } = require('../stockage');
 const { creerSalons } = require('../rooms');
+const { IDS_THEMES } = require('../questions');
 
 // Vrai protocole REST d'Upstash devant un Redis simulé qui exécute le script Lua
 async function redisSimule(t) {
@@ -202,6 +203,32 @@ test('réglages : l\'hôte choisit, hors partie, parmi les valeurs prévues', as
   delete lu.s.reglages;
   await stockage.ecrireSalon(code, lu.v, lu.s, 1e6);
   assert.strictEqual((await S.etat(J(1), code)).reglages.questions, 15);
+});
+
+test('thèmes : l\'hôte bannit, les autres le voient, et la partie en tient compte', async () => {
+  const stockage = stockageMemoire();
+  const S = creerSalons({ stockage, steam });
+  const { code } = await S.creer(J(1));
+  await S.rejoindre(J(2), code);
+  await refuse(S.regler(J(2), code, { exclus: ['kills'] }), 'pas_hote');
+  for (const x of ['kills', ['inconnu'], ['bans'], [['kills']], null]) await refuse(S.regler(J(1), code, { exclus: x }), 'format');
+  await refuse(S.regler(J(1), code, { exclus: IDS_THEMES }), 'aucun_theme');
+  await S.regler(J(1), code, { exclus: ['kills', 'evaluations', 'kills'] });
+  await S.regler(J(1), code, { questions: 20 }); // un autre réglage ne touche pas aux thèmes
+  assert.deepStrictEqual((await S.etat(J(2), code)).reglages.exclus, ['evaluations', 'kills']);
+  await S.lancer(J(1), code);
+  const qs = await stockage.lire('partie:' + (await stockage.lireSalon(code)).s.partie);
+  assert.strictEqual(qs.length, 20);
+  assert(!qs.some((q) => ['evaluations', 'kills'].includes(q.cat)));
+});
+
+test('thèmes trop limités pour ces joueurs : retour au salon avec l\'explication', async () => {
+  const S = creerSalons({ stockage: stockageMemoire(), steam });
+  const { code } = await S.creer(J(4)); // profil privé
+  await S.rejoindre(J(1), code);
+  await S.regler(J(4), code, { exclus: IDS_THEMES.filter((x) => x !== 'kills') });
+  const v = await S.lancer(J(4), code);
+  assert.deepStrictEqual([v.etat, v.erreur], ['lobby', 'themes']);
 });
 
 test('choix du stockage', () => {

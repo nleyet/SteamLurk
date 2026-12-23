@@ -39,11 +39,57 @@ function Joueurs({ v, agir }) {
   );
 }
 
+// Un clic bannit ou autorise un thème ; le nom de la famille agit sur tous ses thèmes
+function Themes({ v, agir, occupe }) {
+  const { exclus, familles } = v.reglages;
+  const total = familles.reduce((n, f) => n + f.themes.length, 0);
+  const basculer = (ids) => {
+    const tousBannis = ids.every((x) => exclus.includes(x));
+    agir('regler', { exclus: tousBannis ? exclus.filter((x) => !ids.includes(x)) : [...new Set([...exclus, ...ids])] });
+  };
+  return (
+    <details className="group mb-4 rounded-sm bg-creux">
+      <summary className="flex min-h-11 cursor-pointer items-center justify-between gap-3 px-3 font-bold">
+        {tr('Thèmes des questions', 'Question topics')}<span className="font-normal text-doux tabular-nums">{total - exclus.length}/{total}<svg viewBox="0 0 12 12" aria-hidden="true" className="ml-2 inline size-3 fill-none stroke-current stroke-2 transition-transform group-open:rotate-180"><path d="M2 4l4 4 4-4" /></svg></span>
+      </summary>
+      <div className="grid gap-4 p-3 pt-1">
+        <p className="text-sm text-doux">{tr('Cliquez sur un thème pour le bannir.', 'Click a topic to ban it.')}</p>
+        {familles.map((f) => {
+          const ids = f.themes.map((x) => x.id);
+          const bannis = ids.every((x) => exclus.includes(x));
+          return (
+            <div key={f.nom} role="group" aria-label={f.nom}>
+              <div className="flex items-center justify-between gap-3">
+                <p className="font-bold text-white">{f.nom}</p>
+                <button type="button" disabled={occupe} onClick={() => basculer(ids)} aria-label={`${bannis ? tr('Autoriser tout', 'Allow all') : tr('Bannir tout', 'Ban all')} : ${f.nom}`} className="min-h-11 text-sm text-doux underline hover:text-white">
+                  {bannis ? tr('Autoriser tout', 'Allow all') : tr('Bannir tout', 'Ban all')}
+                </button>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {f.themes.map((x) => {
+                  const banni = exclus.includes(x.id);
+                  return (
+                    <button
+                      key={x.id} type="button" aria-pressed={!banni} disabled={occupe} onClick={() => basculer([x.id])}
+                      className={`min-h-11 rounded-sm px-3 text-left text-sm font-bold ${banni ? 'text-doux line-through inset-ring-1 inset-ring-doux/40 hover:text-white' : 'bg-tuile text-white hover:brightness-125'}`}
+                    >{x.nom}</button>
+                  );
+                })}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </details>
+  );
+}
+
 // L'hôte choisit, les autres voient le choix
 function Reglages({ v, agir, occupe, hote }) {
-  const { choix, ...r } = v.reglages;
-  if (!hote) return <p className="mb-4 font-bold text-white">{tr(`${r.questions} questions de ${r.duree} secondes`, `${r.questions} questions, ${r.duree} seconds each`)}</p>;
-  return [['questions', tr('Nombre de questions', 'Number of questions')], ['duree', tr('Secondes par question', 'Seconds per question')]].map(([cle, titre]) => (
+  const { choix, familles, ...r } = v.reglages;
+  const bannis = familles.flatMap((f) => f.themes).filter((x) => r.exclus.includes(x.id)).map((x) => x.nom);
+  if (!hote) return <div className="mb-4"><p className="font-bold text-white">{tr(`${r.questions} questions de ${r.duree} secondes`, `${r.questions} questions, ${r.duree} seconds each`)}</p>{bannis.length > 0 && <p className="mt-1 text-sm text-doux">{tr('Thèmes bannis :', 'Banned topics:')} {bannis.join(' · ')}</p>}</div>;
+  return [...[['questions', tr('Nombre de questions', 'Number of questions')], ['duree', tr('Secondes par question', 'Seconds per question')]].map(([cle, titre]) => (
     <div key={cle} role="group" aria-label={titre} className="mb-4">
       <p className="mb-2 text-sm text-doux">{titre}</p>
       <div className="flex overflow-hidden rounded-sm bg-creux">
@@ -55,7 +101,7 @@ function Reglages({ v, agir, occupe, hote }) {
         ))}
       </div>
     </div>
-  ));
+  )), <Themes key="themes" v={v} agir={agir} occupe={occupe} />];
 }
 
 const PLACES = ['order-2 bg-linear-to-b from-[#a87b1c] to-panneau text-white', 'order-1 bg-linear-to-b from-tuile to-panneau text-white', 'order-3 bg-linear-to-b from-tuile to-panneau text-white'];

@@ -25,7 +25,7 @@ Who wrote this review? Who has the largest share of games they never launched? H
 
 1. Sign in with Steam.
 2. Create a room and send the link or the code to your friends.
-3. The host chooses the number of questions (5 to 25) and the time to answer (10 to 30 seconds). Default: 15 questions, 15 seconds each.
+3. The host chooses the number of questions (5 to 25) and the time to answer (10 to 30 seconds). Default: 15 questions, 15 seconds each. They can also ban question topics.
 4. Answer as fast as you can.
 
 For the game to ask questions about you, "Game details" must be public in your [Steam privacy settings](https://steamcommunity.com/my/edit/settings). You can still play with a private profile, but very few questions will be about you.
