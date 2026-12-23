@@ -4,107 +4,111 @@
 
 # SteamLurk
 
-**Le quiz entre amis basé sur vos comptes Steam.**
+**The party quiz built from your Steam accounts.**
 
-[Jouer sur steamlurk.lenyet.com](https://steamlurk.lenyet.com) · [Read in English](README.en.md)
+[Play at steamlurk.lenyet.com](https://steamlurk.lenyet.com) · [Lire en français](README.fr.md)
 
-[![Licence AGPL-3.0](https://img.shields.io/badge/licence-AGPL--3.0-1a7fd0)](LICENSE)
+[![AGPL-3.0 license](https://img.shields.io/badge/license-AGPL--3.0-1a7fd0)](LICENSE)
 ![Node 24](https://img.shields.io/badge/node-24-5c8a14)
 
 </div>
 
-![Une question : qui a écrit cette évaluation sur Counter-Strike 2 ?](docs/captures/question-fr.png)
+![A question: who wrote this review of Counter-Strike 2?](docs/captures/question-en.png)
 
-Qui a écrit cette évaluation ? Qui a la plus grande part de jeux jamais lancés ? Combien d'heures Bob a-t-il sur Counter-Strike 2 ? SteamLurk lit les données publiques de vos comptes Steam et en tire un quiz de 15 questions, pour 2 à 8 joueurs, directement dans le navigateur. Le site est en français et en anglais, et chaque joueur d'un salon joue dans sa langue.
+Who wrote this review? Who has the largest share of games they never launched? How many hours does Bob have in Counter-Strike 2? SteamLurk reads the public data of your Steam accounts and turns it into a 15-question quiz for 2 to 8 players, right in the browser. The site is in English and French, and each player in a room plays in their own language.
 
-## Comment jouer
+## How to play
 
-1. Connectez-vous avec Steam.
-2. Créez un salon et envoyez le lien ou le code à vos amis.
-3. Répondez aux 15 questions. Vous avez 15 secondes pour chacune.
+1. Sign in with Steam.
+2. Create a room and send the link or the code to your friends.
+3. Answer the 15 questions. You have 15 seconds for each one.
 
-Pour que le jeu puisse poser des questions sur vous, le réglage « Détails des jeux » doit être public dans vos [paramètres de confidentialité Steam](https://steamcommunity.com/my/edit/settings). Avec un profil privé, vous pouvez jouer quand même, mais très peu de questions vous concerneront.
+For the game to ask questions about you, "Game details" must be public in your [Steam privacy settings](https://steamcommunity.com/my/edit/settings). You can still play with a private profile, but very few questions will be about you.
 
-| Accueil | Réponse | Classement |
+| Home | Answer | Final ranking |
 |---|---|---|
-| ![Page d'accueil](docs/captures/accueil-fr.png) | ![Réponse et points gagnés](docs/captures/reponse-fr.png) | ![Classement final](docs/captures/classement-fr.png) |
+| ![Home page](docs/captures/accueil-en.png) | ![Answer and points earned](docs/captures/reponse-en.png) | ![Final ranking](docs/captures/classement-en.png) |
 
-## Les questions
+## The questions
 
-Plus de 120 types de questions, répartis en 18 catégories :
+More than 120 types of questions, in 18 categories:
 
-- **Sur les joueurs** : évaluations, heures de jeu, bibliothèque, activité récente, wishlist, amis, succès, kills, genres préférés, Steam Deck, valeur de la bibliothèque, profil.
-- **Sur les jeux** : captures d'écran et descriptions à reconnaître, notes, prix, dates de sortie, studios, histoire de Steam et du jeu vidéo.
-- **Sur les bans** : uniquement si tous les joueurs du salon donnent leur accord.
+- **About the players**: reviews, playtime, library, recent activity, wishlist, friends, achievements, kills, favourite genres, Steam Deck, library value, profile.
+- **About the games**: screenshots and descriptions to recognise, ratings, prices, release dates, studios, the history of Steam and video games.
+- **About bans**: only if every player in the room agrees.
 
-Les mauvaises réponses sont choisies parmi des jeux qui ressemblent au bon, pour qu'on ne puisse pas deviner par élimination.
+Wrong answers are picked among games that resemble the right one, so you can't guess by elimination.
 
-### Les points
+### Points
 
 | Part | Points |
 |---|---|
-| Bonne réponse | 500 |
-| Rapidité | jusqu'à 250 |
-| Ordre de réponse | 250 pour le premier, 150 pour le deuxième, 90 pour le troisième, puis de moins en moins |
+| Right answer | 500 |
+| Speed | up to 250 |
+| Answer order | 250 for the first player, 150 for the second, 90 for the third, then less and less |
 
-Pour une question chiffrée, plus la réponse est proche, plus elle rapporte. Répondre faux très vite ne prend la place de personne.
+For number questions, the closer the answer, the more it earns. A fast wrong answer never takes anyone's place.
 
-## Vie privée
+## Privacy
 
-- La connexion se fait sur le site de Steam. SteamLurk ne voit jamais votre mot de passe.
-- Le navigateur des autres joueurs ne reçoit ni votre SteamID, ni votre liste d'amis, ni les réponses avant la révélation.
-- Les données Steam brutes ne sont pas stockées. Les questions sont effacées à la fin de la partie, et le salon au bout de 2 heures.
-- Les jeux réservés aux adultes ne sont jamais cités.
+- You sign in on Steam's own website. SteamLurk never sees your password.
+- Other players' browsers never receive your SteamID, your friends list, or the answers before they are revealed.
+- Raw Steam data is not stored. Questions are erased when the game ends, and the room after 2 hours.
+- Adult-only games are never mentioned.
 
-## Lancer le projet en local
+## Run it locally
 
-Il faut [Node.js 24](https://nodejs.org) et une [clé d'API Steam](https://steamcommunity.com/dev/apikey).
+You need [Node.js 24](https://nodejs.org) and a [Steam API key](https://steamcommunity.com/dev/apikey).
 
 ```sh
 git clone https://github.com/nleyet/SteamLurk.git
 cd SteamLurk
 npm install
-cp .env.example .env   # remplir STEAM_API_KEY et SESSION_SECRET (une longue chaîne aléatoire)
+cp .env.example .env   # fill in STEAM_API_KEY and SESSION_SECRET (a long random string)
 npm run dev            # http://localhost:3000
 npm test
 ```
 
-En local, les salons restent en mémoire : pas besoin de Redis. Les tests utilisent un faux Steam et n'ont pas besoin de clé.
+Locally, rooms are kept in memory, so you don't need Redis. The tests use a fake Steam and need no key.
 
 <details>
-<summary><b>Mettre en ligne sur Vercel</b></summary>
+<summary><b>Deploy on Vercel</b></summary>
 
-1. Importez le dépôt dans un projet Vercel.
-2. Dans **Storage**, créez une base **Upstash for Redis** et connectez-la au projet. Elle ajoute `KV_REST_API_URL` et `KV_REST_API_TOKEN`. Redis est obligatoire en ligne, car Vercel lance plusieurs serveurs qui ne partagent pas leur mémoire.
-3. Ajoutez les variables d'environnement `STEAM_API_KEY`, `SESSION_SECRET`, `BASE_URL` (l'adresse du site) et `BEHIND_PROXY=1`.
+1. Import the repository into a Vercel project.
+2. Under **Storage**, create an **Upstash for Redis** database and connect it to the project. It adds `KV_REST_API_URL` and `KV_REST_API_TOKEN`. Redis is required online, because Vercel runs several servers that don't share memory.
+3. Add the environment variables `STEAM_API_KEY`, `SESSION_SECRET`, `BASE_URL` (the site's address) and `BEHIND_PROXY=1`.
 
 </details>
 
-## Le code
+## The code
 
-Serveur Node.js et Express, interface React et Tailwind CSS, salons partagés dans Redis.
+Node.js and Express server, React and Tailwind CSS interface, rooms shared through Redis. Names and comments in the code are in French.
 
-| Fichier | Rôle |
+| File | Role |
 |---|---|
-| `server.js` | Site, connexion Steam et API `/api/salon/*` |
-| `session.js` | Session dans un cookie signé |
-| `stockage.js` | Salons dans Redis (en ligne) ou en mémoire (en local) |
-| `rooms.js` | Règles du salon et déroulement d'une partie |
-| `steam.js` | API Steam, Store et évaluations |
-| `langues.js` | Textes du serveur en français et en anglais |
-| `questions.js` | Tous les types de questions et le barème |
-| `trivia.js` | Culture générale Steam et jeux vidéo |
-| `client/` | Interface, compilée dans `public/` |
-| `test/` | Tests, avec un faux Steam |
+| `server.js` | Site, Steam sign-in and the `/api/salon/*` API |
+| `session.js` | Session in a signed cookie |
+| `stockage.js` | Rooms in Redis (online) or in memory (locally) |
+| `rooms.js` | Room rules and game flow |
+| `steam.js` | Steam API, Store and reviews |
+| `langues.js` | Server texts in French and English |
+| `questions.js` | Every question type and the scoring |
+| `trivia.js` | Steam and video game trivia |
+| `client/` | Interface, built into `public/` |
+| `test/` | Tests, with a fake Steam |
 
-**Ajouter une question** : écrivez une fonction de plus dans `CATEGORIES` (`questions.js`). Elle renvoie `null` si les données manquent. Ses textes s'écrivent dans les deux langues : `t('Qui possède {jeu} ?', 'Who owns {jeu}?', { jeu })`. Pour les mauvaises réponses, utilisez `proches()` plutôt qu'un tirage au hasard. La liste des données utilisées et de celles qui restent à exploiter est dans [docs/donnees-steam.md](docs/donnees-steam.md).
+**Add a question**: write one more function in `CATEGORIES` (`questions.js`). It returns `null` when data is missing. Its texts are written in both languages: `t('Qui possède {jeu} ?', 'Who owns {jeu}?', { jeu })`. For wrong answers, use `proches()` (similar games) instead of a random pick. The data already used, and what is left to explore, is listed in [docs/donnees-steam.md](docs/donnees-steam.md) (in French).
 
-## Auteur
+## Disclaimer
+
+<!-- Write your disclaimer here, in place of this line. -->
+
+## Author
 
 [lenyet](https://github.com/nleyet).
 
-## Licence
+## License
 
-[AGPL-3.0](LICENSE). Vous pouvez réutiliser et modifier le code, à condition de publier vos modifications sous la même licence, y compris si vous le proposez comme un service en ligne.
+[AGPL-3.0](LICENSE). You may reuse and modify the code, provided you publish your changes under the same license, including when you offer it as an online service.
 
-SteamLurk n'est ni affilié à Valve, ni approuvé par Valve. Steam et le logo Steam sont des marques de Valve Corporation. Les images des jeux appartiennent à leurs éditeurs.
+SteamLurk is not affiliated with or endorsed by Valve. Steam and the Steam logo are trademarks of Valve Corporation. Game images belong to their publishers.
