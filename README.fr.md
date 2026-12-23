@@ -11,6 +11,10 @@
 [![Licence AGPL-3.0](https://img.shields.io/badge/licence-AGPL--3.0-1a7fd0)](LICENSE)
 ![Node 24](https://img.shields.io/badge/node-24-5c8a14)
 
+## Avertissement
+
+Ce projet est ENTIÈREMENT vibecodé, je l'ai rendu open-source dans le cas où quelqu'un souhaiterait le self-host, ou pour l'améliorer, jouer avec son groupe d'amis... sans avoir à dépenser 20€ dans un abonnement Claude
+
 </div>
 
 ![Une question : qui a écrit cette évaluation sur Counter-Strike 2 ?](docs/captures/question-fr.png)
@@ -99,10 +103,6 @@ Serveur Node.js et Express, interface React et Tailwind CSS, salons partagés da
 | `test/` | Tests, avec un faux Steam |
 
 **Ajouter une question** : écrivez une fonction de plus dans `CATEGORIES` (`questions.js`). Elle renvoie `null` si les données manquent. Ses textes s'écrivent dans les deux langues : `t('Qui possède {jeu} ?', 'Who owns {jeu}?', { jeu })`. Pour les mauvaises réponses, utilisez `proches()` plutôt qu'un tirage au hasard. La liste des données utilisées et de celles qui restent à exploiter est dans [docs/donnees-steam.md](docs/donnees-steam.md).
-
-## Avertissement
-
-<!-- Écrivez votre avertissement ici, à la place de cette ligne. -->
 
 ## Auteur
 
