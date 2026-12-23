@@ -2,6 +2,11 @@
   "name": "steamlurk",
   "version": "1.0.0",
   "description": "Jeu entre amis basé sur les données Steam",
+  "homepage": "https://steamlurk.lenyet.com",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/nleyet/SteamLurk.git"
+  },
   "main": "server.js",
   "license": "AGPL-3.0-only",
   "type": "commonjs",
