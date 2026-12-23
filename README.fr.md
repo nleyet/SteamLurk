@@ -15,13 +15,14 @@
 
 ![Une question : qui a écrit cette évaluation sur Counter-Strike 2 ?](docs/captures/question-fr.png)
 
-Qui a écrit cette évaluation ? Qui a la plus grande part de jeux jamais lancés ? Combien d'heures Bob a-t-il sur Counter-Strike 2 ? SteamLurk lit les données publiques de vos comptes Steam et en tire un quiz de 15 questions, pour 2 à 8 joueurs, directement dans le navigateur. Le site est en français et en anglais, et chaque joueur d'un salon joue dans sa langue.
+Qui a écrit cette évaluation ? Qui a la plus grande part de jeux jamais lancés ? Combien d'heures Bob a-t-il sur Counter-Strike 2 ? SteamLurk lit les données publiques de vos comptes Steam et en tire un quiz pour 2 à 8 joueurs, directement dans le navigateur. Le site est en français et en anglais, et chaque joueur d'un salon joue dans sa langue.
 
 ## Comment jouer
 
 1. Connectez-vous avec Steam.
 2. Créez un salon et envoyez le lien ou le code à vos amis.
-3. Répondez aux 15 questions. Vous avez 15 secondes pour chacune.
+3. L'hôte choisit le nombre de questions (de 5 à 25) et le temps pour répondre (de 10 à 30 secondes). Par défaut : 15 questions de 15 secondes.
+4. Répondez, le plus vite possible.
 
 Pour que le jeu puisse poser des questions sur vous, le réglage « Détails des jeux » doit être public dans vos [paramètres de confidentialité Steam](https://steamcommunity.com/my/edit/settings). Avec un profil privé, vous pouvez jouer quand même, mais très peu de questions vous concerneront.
 
