@@ -19,6 +19,8 @@ const JEUX = {
   1888160: ['ARMORED CORE VI FIRES OF RUBICON', [3, 2, 13], 'FromSoftware, Inc.', 1692921600, 59.99], 22380: ['Fallout: New Vegas', [8, 7, 13, 12], 'Obsidian Entertainment', 1287446400, 9.99],
   999: ['JEU ADULTE TEST', [13], 'Studio Adulte', 1600000000, 5],
 };
+const COOP = [550, 620, 105600, 413150, 252490, 1245620];
+const MEME_ECRAN = [550, 620, 413150];
 const TAGS = { 1: 'FPS', 2: 'Multijoueur', 3: 'Action', 4: 'Humour', 5: 'MOBA', 6: 'Stratégie', 7: 'Monde ouvert', 8: 'RPG', 9: 'Simulation', 10: 'Graphismes pixel', 11: 'Zombies', 12: 'Survie', 13: 'Jeu solo', 14: 'Réflexion' };
 const TAGS_EN = { 1: 'FPS', 2: 'Multiplayer', 3: 'Action', 4: 'Comedy', 5: 'MOBA', 6: 'Strategy', 7: 'Open World', 8: 'RPG', 9: 'Simulation', 10: 'Pixel Graphics', 11: 'Zombies', 12: 'Survival', 13: 'Singleplayer', 14: 'Puzzle' };
 const TITRES_EN = { 271590: 'Grand Theft Auto V Legacy' }; // titre différent selon la langue
@@ -27,9 +29,9 @@ const jeu = (appid, heures, jours = 30, extra = {}) => ({ appid, name: JEUX[appi
 const avis = (appid, pour, texte) => ({ appid, pour, texte });
 
 const JOUEURS = {
-  [J('1')]: { nom: 'Alice', cree: 1262304000, niveau: 42, badges: 31, xp: 9100, amis: { [J('2')]: 1400000000, [J('3')]: 1577836800, '76561199999999999': 1500000000, '76561199999999998': 1510000000 },
+  [J('1')]: { nom: 'Alice', cree: 1262304000, niveau: 42, favori: 292030, badges: 31, xp: 9100, amis: { [J('2')]: 1400000000, [J('3')]: 1577836800, '76561199999999999': 1500000000, '76561199999999998': 1510000000 },
     jeux: [jeu(730, 1500, 1, { playtime_2weeks: h(12) }), jeu(1245620, 200, 40), jeu(413150, 80, 90, { playtime_deck_forever: h(30) }), jeu(999, 300), jeu(570, 0), jeu(620, 12, 900), jeu(292030, 95, 400), jeu(105600, 0.4, 700), jeu(252490, 61, 200), jeu(400, 0), jeu(550, 0.2, 600)],
-    wishlist: [[1091500, 1650000000], [271590, 1700000000], [440, 1690000000]],
+    wishlist: [[1091500, 1650000000], [271590, 1700000000], [440, 1690000000], [374320, 1690000000], [814380, 1690000000]],
     avis: [avis(1245620, true, 'Je suis morte 400 fois contre Malenia.<br>Meilleur jeu de ma vie, signé Alice &amp; son chat.'), avis(730, false, 'Des tricheurs partout, je relance demain'), avis(999, true, 'EVALUATION ADULTE')] },
   [J('2')]: { nom: 'Bob', cree: 1420070400, niveau: 15, badges: 9, xp: 1800, amis: { [J('1')]: 1400000000, [J('3')]: 1600000000, '76561199999999999': 1500000000 }, vac: 1, enCours: 440,
     jeux: [jeu(730, 400, 2, { playtime_2weeks: h(3) }), jeu(440, 900, 0, { playtime_2weeks: h(8) }), jeu(570, 0.5, 1000), jeu(413150, 10, 300), jeu(999, 20), jeu(550, 45, 60), jeu(271590, 130, 80), jeu(1172470, 70, 20), jeu(252490, 0), jeu(620, 0)],
@@ -61,13 +63,14 @@ function repondre(u) {
     case 'IPlayerService/GetSteamLevel': return { response: { player_level: p.niveau } };
     case 'IPlayerService/GetBadges': return { response: p.badges ? { badges: Array(p.badges).fill({}), player_xp: p.xp } : {} };
     case 'IPlayerService/GetRecentlyPlayedGames': { const g = (p.jeux || []).filter((x) => x.playtime_2weeks); return { response: p.prive ? {} : { total_count: g.length, games: g } }; }
-    case 'IWishlistService/GetWishlist': return { response: p.wishlist ? { items: p.wishlist.map(([appid, date_added]) => ({ appid, date_added, priority: 1 })) } : {} };
+    case 'IWishlistService/GetWishlist': return { response: p.wishlist ? { items: p.wishlist.map(([appid, date_added], i) => ({ appid, date_added, priority: p.nom === 'Alice' ? i + 1 : 0 })) } : {} };
+    case 'IPlayerService/GetFavoriteBadge': return { response: p.favori ? { has_favorite_badge: true, communityitemid: '1', item_type: 5, border_color: 0, appid: p.favori, level: 2 } : { has_favorite_badge: false } };
     case 'ISteamUser/GetPlayerBans': return { players: id.split(',').map((x) => ({ SteamId: x, NumberOfVACBans: PAR_ID.get(x)?.vac || 0, NumberOfGameBans: 0, DaysSinceLastBan: PAR_ID.get(x)?.vac ? 800 : 0 })) };
     case 'IStoreService/GetTagList': return { response: { tags: Object.entries(q.get('language') === 'english' ? TAGS_EN : TAGS).map(([t, name]) => ({ tagid: Number(t), name })) } };
     case 'IStoreBrowseService/GetItems': return { response: { store_items: JSON.parse(q.get('input_json')).ids.map(({ appid }) => {
       const anglais = JSON.parse(q.get('input_json')).context.language === 'english';
       const g = JEUX[appid] && [(anglais && TITRES_EN[appid]) || JEUX[appid][0], ...JEUX[appid].slice(1)];
-      return g ? { appid, id: appid, success: 1, visible: true, type: 0, name: g[0], tagids: g[1], content_descriptorids: appid === 999 ? [3] : [], basic_info: { short_description: anglais ? `${g[0]} is a made-up test game, with a description long enough to be used as a question.` : `${g[0]} est un jeu fictif de test, avec une description assez longue pour servir de question.`, developers: [{ name: g[2] }] }, release: { steam_release_date: g[3] }, reviews: { summary_filtered: { review_count: 600 + appid, percent_positive: 60 + appid % 39 } }, platforms: { steam_deck_compat_category: 1 + appid % 3 }, screenshots: { all_ages_screenshots: [{ filename: `steam/apps/${appid}/ss_abc.jpg?t=1` }] }, assets: { asset_url_format: 'steam/apps/' + appid + '/${FILENAME}?t=1', header: 'header.jpg' }, ...(g[4] ? { best_purchase_option: { final_price_in_cents: String(g[4] * 50 | 0), original_price_in_cents: String(Math.round(g[4] * 100)) } } : { is_free: true }) } : { appid, id: appid, success: 15 };
+      return g ? { appid, id: appid, success: 1, visible: true, type: 0, name: g[0], tagids: g[1], categories: { supported_player_categoryids: [2, ...(COOP.includes(appid) ? [9, 38] : []), ...(MEME_ECRAN.includes(appid) ? [24, 39] : [])] }, content_descriptorids: appid === 999 ? [3] : [], basic_info: { short_description: anglais ? `${g[0]} is a made-up test game, with a description long enough to be used as a question.` : `${g[0]} est un jeu fictif de test, avec une description assez longue pour servir de question.`, developers: [{ name: g[2] }] }, release: { steam_release_date: g[3] }, reviews: { summary_filtered: { review_count: 600 + appid, percent_positive: 60 + appid % 39 } }, platforms: { steam_deck_compat_category: 1 + appid % 3 }, screenshots: { all_ages_screenshots: [{ filename: `steam/apps/${appid}/ss_abc.jpg?t=1` }] }, assets: { asset_url_format: 'steam/apps/' + appid + '/${FILENAME}?t=1', header: 'header.jpg' }, ...(g[4] ? { best_purchase_option: { final_price_in_cents: String(g[4] * 50 | 0), original_price_in_cents: String(Math.round(g[4] * 100)) } } : { is_free: true }) } : { appid, id: appid, success: 15 };
     }) } };
     case 'ISteamChartsService/GetMostPlayedGames': return { response: { ranks: [730, 570, 1245620, 440, 252490, 1172470, 271590, 374320, 814380, 1888160, 22380, 999, ...Array.from({ length: 60 }, (_, i) => 5000001 + i)].map((appid, i) => ({ rank: i + 1, appid })) } };
     case 'ISteamUserStats/GetNumberOfCurrentPlayers': return { response: { player_count: Number(q.get('appid')) * 3 + 100, result: 1 } };

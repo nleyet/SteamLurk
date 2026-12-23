@@ -50,6 +50,7 @@ test('les bonnes réponses sont les bonnes', async () => {
     [c.profil.petitNouveau, ['j3']], [c.profil.niveauMax, ['j1']], [c.amis.papillon, ['j1']], [c.amis.duoAncien, ['j1+j2']],
     [c.plateformes.nomade, ['j1']], [c.plateformes.quiLinux, ['j1', 'j3']], [c.bans.quiBanni, ['j2']], [c.succes.chasseur, ['j1']],
     [c.wishlist.jeuWishlist, ['g1091500']], [c.activite.enCeMoment, ['g440']],
+    [c.wishlist.numeroUn, ['g1091500']], [c.profil.badgeFavori, ['g292030']], [c.genres.plusHeuresCoop, ['j3']],
   ];
   for (const [fn, rep] of attendu) {
     const q = fn(ctx);
@@ -60,6 +61,26 @@ test('les bonnes réponses sont les bonnes', async () => {
   assert.deepStrictEqual(c.kills.plusKills(cs).answers, ['j1']);
   assert.strictEqual(c.kills.plusKills({ ...ctx, kills: ctx.kills.filter((k) => k.appid === 440) }), null);
   assert.strictEqual(c.amis.anneeAmitie(await contexte({}, [1, 2])).answer, 2014);
+});
+
+test('coop, même écran et wishlist classée : bonnes réponses, rien quand Steam ne dit rien', async () => {
+  const ctx = await contexte();
+  const c = Q.CATEGORIES;
+  const COOP = ['g550', 'g620', 'g105600', 'g413150', 'g252490', 'g1245620'];
+  for (let k = 0; k < 60; k++) {
+    const a = c.culture.jeuCoop(ctx);
+    assert.deepStrictEqual(a.options.filter((o) => COOP.includes(o.id)).map((o) => o.id), a.answers);
+    const b = c.culture.memeEcran(ctx);
+    assert.deepStrictEqual(b.options.filter((o) => COOP.slice(0, 2).concat('g413150').includes(o.id)).map((o) => o.id), b.answers);
+    const q = c.bibliotheque.coopCommun(ctx);
+    if (!q) continue;
+    const deux = ctx.players.filter((p) => q.joueurs.includes(p.id));
+    assert.deepStrictEqual(q.options.filter((o) => deux.every((p) => p.games.has(Number(o.id.slice(1))))).map((o) => o.id), q.answers);
+  }
+  // Le Store ne donne pas les modes de jeu, wishlist jamais classée, badge Steam sans jeu
+  const muet = { ...ctx, safe: new Map([...ctx.safe].map(([id, i]) => [id, { ...i, coop: null, memeEcran: null }])),
+    players: ctx.players.map((p) => ({ ...p, badgeFavori: null, wishlist: p.wishlist?.map((w) => ({ ...w, rang: 0 })) })) };
+  for (const fn of [c.culture.jeuCoop, c.culture.memeEcran, c.bibliotheque.coopCommun, c.genres.plusHeuresCoop, c.genres.pourcentCoop, c.wishlist.numeroUn, c.profil.badgeFavori]) assert(!fn(muet), fn.name);
 });
 
 test('évaluations : pseudos et nom du jeu masqués, HTML décodé', async () => {

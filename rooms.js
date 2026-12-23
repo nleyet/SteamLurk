@@ -223,7 +223,7 @@ function creerSalons({ stockage, steam, maintenant = Date.now }) {
 
   // Un profil en erreur ne bloque pas les autres : il joue, mais aucune question ne porte sur ses données
   const donneesDe = (sid) => steam.getPlayerData(sid).catch(() => ({
-    steamid: sid, created: null, enCours: null, level: null, badges: null, xp: null, games: null, friends: null, recents: null, wishlist: null, reviews: [],
+    steamid: sid, created: null, enCours: null, level: null, badges: null, xp: null, games: null, friends: null, recents: null, wishlist: null, badgeFavori: null, reviews: [],
   }));
 
   async function creer(sid) {
