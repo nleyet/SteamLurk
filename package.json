@@ -1,0 +1,37 @@
+{
+  "name": "steamlurk",
+  "version": "1.0.0",
+  "description": "Jeu entre amis basé sur les données Steam",
+  "main": "server.js",
+  "license": "AGPL-3.0-only",
+  "type": "commonjs",
+  "scripts": {
+    "start": "node server.js",
+    "build": "vite build",
+    "dev": "npm run build && node server.js",
+    "demo": "npm run build && node -r ./test/faux-steam.js server.js",
+    "test": "node --test \"test/*.test.js\""
+  },
+  "keywords": [],
+  "author": "",
+  "dependencies": {
+    "dotenv": "^17.2.0",
+    "express": "^5.1.0",
+    "express-rate-limit": "^8.7.1",
+    "helmet": "^8.3.0"
+  },
+  "devDependencies": {
+    "@fontsource-variable/figtree": "^5.3.1",
+    "@tailwindcss/vite": "^4.3.5",
+    "@vitejs/plugin-react": "^6.4.0",
+    "ioredis": "^6.2.0",
+    "ioredis-mock": "^9.0.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "tailwindcss": "^4.3.5",
+    "vite": "^8.4.5"
+  },
+  "engines": {
+    "node": "24.x"
+  }
+}
