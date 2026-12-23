@@ -26,7 +26,7 @@ function App() {
   const langueLue = useRef(langue);
 
   const recevoir = useCallback((v, n) => {
-    if (n < recu.current || !v?.etat) return;
+    if (n < recu.current || !v?.etat) return false;
     recu.current = n;
     code.current = v.code;
     allerA(v.code);
@@ -35,6 +35,7 @@ function App() {
       const meme = avant && avant.v.etat === v.etat && avant.v.question?.num === v.question?.num;
       return { v, fin: meme ? Math.min(avant.fin, fin) : fin }; // le chrono ne recule jamais
     });
+    return true;
   }, []);
   const sortir = useCallback((err = null) => {
     recu.current = ++ordre.current;
@@ -60,48 +61,67 @@ function App() {
     })();
   }, [entrer]);
 
-  // Mise à jour continue : 1 s en partie, 2 s au salon ; tout de suite quand le chrono se termine
+  // Mise à jour continue. Au salon : toutes les 2 s. En partie : le serveur garde la requête ouverte et répond dès que
+  // quelque chose change ; on lui dit ce qu'on affiche déjà (marque) et on redemande aussitôt.
   const etat = salon?.v.etat;
   const fin = salon?.fin;
   const actif = !!salon;
+  const jeu = etat === 'question' || etat === 'revelation';
+  const marque = jeu || etat === 'chargement' ? salon.v.marque : undefined;
+  const finLue = useRef(fin);
+  finLue.current = fin;
+  const lue = useRef(null); // dernière lecture sans nouveauté : { marque, duree }
   useEffect(() => {
     if (!actif) return undefined;
     let arret = false;
     let minuteur;
     let echecs = 0;
-    const jeu = etat === 'question' || etat === 'revelation';
+    let requete;
     const delai = () => {
-      const versFin = fin - Date.now() + (etat === 'question' ? 1050 : 50); // 1 s de marge réseau côté serveur
+      // Un serveur qui répond « rien de neuf » sans avoir attendu : on ne le relance pas en boucle
+      if (marque && !echecs && !(lue.current?.marque === marque && lue.current.duree < 1000)) return 0;
+      const versFin = finLue.current - Date.now() + (etat === 'question' ? 1050 : 50); // 1 s de marge réseau côté serveur
       return jeu && versFin > 0 ? Math.max(150, Math.min(1000, versFin)) : jeu ? 1000 : etat === 'chargement' ? 500 : 2000; // préparation : tout le monde doit voir la 1re question en même temps
     };
-    const lire = async () => {
+    const lire = async (attendre = true) => {
       clearTimeout(minuteur);
+      requete?.abort();
+      const c = requete = new AbortController();
+      const garde = setTimeout(() => c.abort(), 15000); // connexion morte sans que le navigateur le dise
       const n = ++ordre.current;
+      const debut = Date.now();
+      let nouveau = false;
       try {
-        const v = await api(`/api/salon/${code.current}`);
-        if (arret) return;
+        const v = await api(`/api/salon/${code.current}${marque && attendre ? `?vu=${marque}` : ''}`, undefined, c.signal);
+        if (arret || requete !== c) return;
+        lue.current = attendre ? { marque: v.marque === marque ? marque : null, duree: Date.now() - debut } : null;
         if (echecs) setErreur(null);
         echecs = 0;
-        recevoir(v, n);
+        nouveau = recevoir(v, n) && v.marque !== marque;
       } catch (e) {
-        if (arret) return;
+        if (arret || requete !== c) return;
         if (e.code === 'connexion') { sortir('connexion'); setMoi(null); return; }
         if (e.code === 'introuvable') {
           // Revenu après une longue absence : on tente de reprendre sa place
           try { recevoir(await api('/api/salon/rejoindre', { code: code.current }), ++ordre.current); } catch (x) { if (!arret && x.code !== 'reseau') sortir(x.code); }
         } else if (++echecs >= 2) setErreur('reseau');
+      } finally {
+        clearTimeout(garde);
       }
-      if (arret) return;
-      minuteur = setTimeout(lire, delai());
+      if (arret || requete !== c) return;
+      // Du nouveau : l'effet repart de lui-même avec la nouvelle marque, ceci n'est qu'un filet
+      minuteur = setTimeout(() => lire(!echecs), nouveau && marque ? 1000 : delai()); // après une coupure : réponse immédiate, pour retirer le message d'erreur
     };
-    const reveil = () => { if (!document.hidden) lire(); };
+    const reveil = () => { if (!document.hidden) lire(false); };
+    const coupure = () => lire(false); // réseau perdu : la requête en attente ne répondra plus
     // Langue changée en cours de salon : la question est relue tout de suite dans la nouvelle
     const changee = langueLue.current !== langue;
     langueLue.current = langue;
-    minuteur = setTimeout(lire, changee ? 0 : delai());
+    minuteur = setTimeout(() => lire(!changee), changee ? 0 : delai());
     document.addEventListener('visibilitychange', reveil);
-    return () => { arret = true; clearTimeout(minuteur); document.removeEventListener('visibilitychange', reveil); };
-  }, [actif, etat, fin, langue, recevoir, sortir]);
+    window.addEventListener('offline', coupure);
+    return () => { arret = true; clearTimeout(minuteur); requete?.abort(); document.removeEventListener('visibilitychange', reveil); window.removeEventListener('offline', coupure); };
+  }, [actif, etat, langue, marque, recevoir, sortir]);
 
   const agir = async (action, corps = {}) => {
     setOccupe(true);

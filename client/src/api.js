@@ -19,10 +19,11 @@ const MESSAGES = {
 };
 export const message = (code) => (code ? tr(...(MESSAGES[code] || ['Une erreur est survenue. Réessayez.', 'Something went wrong. Try again.'])) : '');
 
-export async function api(chemin, corps) {
+export async function api(chemin, corps, signal) {
   let r;
   try {
     r = await fetch(chemin, {
+      signal,
       headers: { 'Accept-Language': langueActuelle(), ...(corps === undefined ? {} : { 'Content-Type': 'application/json' }) }, // le serveur envoie les questions dans cette langue
       ...(corps === undefined ? {} : { method: 'POST', body: JSON.stringify(corps) }),
     });

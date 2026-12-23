@@ -1,7 +1,9 @@
 'use strict';
 // rooms.js : salons multijoueur.
 // - L'état vit dans le stockage partagé (Redis en ligne) : chaque serveur Vercel voit le même salon.
-// - Pas de minuteur : à chaque lecture, avancer() applique ce que l'horloge impose (révélation, question suivante…).
+// - L'horloge ne vit pas ici : à chaque lecture, avancer() applique ce qu'elle impose (révélation, question suivante…).
+// - En partie, etat() garde la requête ouverte tant que rien ne change pour le joueur. Un serveur relit le salon une fois
+//   pour tous les joueurs qui attendent chez lui, au lieu d'une fois par joueur.
 // - Les joueurs viennent UNIQUEMENT de la session. Le navigateur ne reçoit jamais de SteamID ni de réponse avant la révélation.
 
 const crypto = require('crypto');
@@ -20,7 +22,11 @@ const DUREE_REVELATION = 6 * 1000;
 const MARGE_RESEAU = 1000;
 const DUREE_PREPARATION = 90 * 1000;
 const DUREE_MAX_SALON = 2 * 60 * 60 * 1000;   // tout est effacé au bout de 2 h
-const PRESENCE_ECRITURE = 8 * 1000;           // "je suis là" noté au plus toutes les 8 s
+const PRESENCE_ECRITURE = 8 * 1000;           // "je suis là" noté au plus toutes les 8 s au salon…
+const PRESENCE_EN_JEU = 3 * 1000;             // … et 3 s en partie, où chaque joueur ne donne signe de vie que toutes les 6 s
+const ATTENTE_MAX = 6 * 1000;                 // une requête sans nouveauté reçoit quand même une réponse
+const RELECTURE = 1000;                       // un autre serveur a pu écrire : délai maximal pour le voir
+const RELECTURE_PREPARATION = 500;            // tout le monde doit voir la 1re question en même temps
 const ABSENT = 25 * 1000;                     // plus de nouvelles : on ne l'attend plus
 const HOTE_ABSENT = 90 * 1000;                // le temps d'aller coller le code sur Discord
 const PARTI = 3 * 60 * 1000;                  // retiré du salon (hors partie)
@@ -69,6 +75,7 @@ const reglagesDe = (s) => ({ ...REGLAGES, ...s.reglages }); // un salon créé a
 const dureeQuestion = (s) => reglagesDe(s).duree * 1000;
 const membre = (s, sid) => s.membres.find((m) => m.sid === sid);
 const present = (m, t) => t - m.vu < ABSENT;
+const enAttente = (etat) => etat === 'question' || etat === 'revelation' || etat === 'chargement';
 const horsPartie = (s) => s.etat === 'lobby' || s.etat === 'fin';
 const pretes = (s, qs) => qs.slice(s.pos).map((q) => Q.sansPartis(q, s.partis)).filter(Boolean);
 
@@ -136,7 +143,15 @@ function retirer(s, sid, t, qs) {
 }
 
 // ---------- Ce que voit le navigateur ----------
+// marque : empreinte de la vue, sans le temps restant. Le navigateur la renvoie pour n'être réveillé que s'il y a du nouveau
 function vue(s, sid, t) {
+  const v = contenu(s, sid, t);
+  const { restant, ...reste } = v;
+  v.marque = crypto.createHash('sha1').update(JSON.stringify(reste)).digest('base64url').slice(0, 16);
+  return v;
+}
+
+function contenu(s, sid, t) {
   const moi = membre(s, sid);
   const v = {
     code: s.code,
@@ -188,25 +203,108 @@ function creerSalons({ stockage, steam, maintenant = Date.now }) {
     partiesLues.set(id, qs);
   }
 
+  // ----- Salons suivis par ce serveur : dernier état connu, présences à écrire, requêtes en attente -----
+  const suivis = new Map(); // code -> { s, v, lu, vus, attentes, minuteur, releve }
+
+  function suivre(code) {
+    let l = suivis.get(code);
+    if (!l) {
+      const t = maintenant();
+      for (const [c, x] of suivis) if (!x.attentes.size && !x.releve && t - x.lu > 60 * 1000) suivis.delete(c);
+      l = { s: null, v: 0, lu: t, vus: new Map(), attentes: new Set(), minuteur: null, releve: false };
+      suivis.set(code, l);
+    }
+    return l;
+  }
+
+  // « Je suis là » de tous les joueurs passés par ce serveur, en une écriture. Vrai s'il est temps de l'écrire
+  function noterPresences(s, vus) {
+    let ecrire = false;
+    for (const m of s.membres) {
+      const vu = vus.get(m.sid);
+      if (!(vu > m.vu)) continue;
+      if (vu - m.vu > (enAttente(s.etat) ? PRESENCE_EN_JEU : PRESENCE_ECRITURE)) ecrire = true;
+      m.vu = vu;
+    }
+    return ecrire;
+  }
+
+  const apercu = (l, sid) => (l.s && membre(l.s, sid) ? vue(l.s, sid, maintenant()) : null);
+
+  // Nouvel état lu ou écrit : on réveille ceux pour qui quelque chose a changé
+  function memoriser(l, code, s, v, t) {
+    if (v < l.v) return; // lecture partie avant une écriture plus récente
+    Object.assign(l, { s, v, lu: t });
+    for (const a of [...l.attentes]) {
+      const x = apercu(l, a.sid);
+      if (!x) a.finir(new Refus('introuvable'));
+      else if (x.marque !== a.marque) a.finir(null, x);
+    }
+    programmer(l, code);
+  }
+
+  function programmer(l, code) {
+    clearTimeout(l.minuteur);
+    l.minuteur = null;
+    if (!l.attentes.size || l.releve) return;
+    const { s } = l;
+    const echeance = s.etat === 'revelation' ? s.fin : s.etat === 'question' ? s.fin + MARGE_RESEAU + 1 : Infinity;
+    const suite = Math.min(l.lu + (s.etat === 'chargement' ? RELECTURE_PREPARATION : RELECTURE), echeance);
+    l.minuteur = setTimeout(relever, Math.max(0, suite - maintenant()), l, code);
+  }
+
+  async function relever(l, code) {
+    l.releve = true;
+    try {
+      await modifier(code, () => {});
+    } catch (e) {
+      for (const a of [...l.attentes]) a.finir(e);
+    }
+    l.releve = false;
+    programmer(l, code);
+  }
+
+  const attendre = (l, code, sid, marque, signal) => new Promise((ok, ko) => {
+    const a = {
+      sid,
+      marque,
+      finir(e, v) {
+        l.attentes.delete(a);
+        clearTimeout(limite);
+        signal?.removeEventListener('abort', partir);
+        if (e) ko(e); else ok(v);
+      },
+    };
+    const partir = () => a.finir(null, null);
+    const limite = setTimeout(() => a.finir(null, apercu(l, sid)), ATTENTE_MAX);
+    if (signal?.aborted) { partir(); return; }
+    signal?.addEventListener('abort', partir);
+    l.attentes.add(a);
+    if (!l.minuteur) programmer(l, code);
+  });
+
   // Relit et recommence si quelqu'un a écrit entre-temps
   async function modifier(code, fn) {
     if (!CODE_RE.test(code)) throw new Refus('introuvable');
+    const l = suivre(code);
     for (let essai = 0; essai < 25; essai++) {
       const lu = await stockage.lireSalon(code);
       const t = maintenant();
       if (!lu || t - lu.s.cree > DUREE_MAX_SALON) throw new Refus('introuvable');
       const { s } = lu;
+      const presences = noterPresences(s, l.vus);
       const avant = JSON.stringify(s);
       const qs = await questionsDe(s);
       avancer(s, t, qs);
       const r = fn(s, t, qs);
-      if (JSON.stringify(s) === avant) return r;
+      if (!presences && JSON.stringify(s) === avant) { memoriser(l, code, s, lu.v, t); return r; }
       const vide = s.membres.length === 0;
       const partie = s.partie;
       const terminee = partie && (vide || s.etat === 'fin');
       if (terminee) s.partie = null;
       if (await stockage.ecrireSalon(code, lu.v, vide ? null : s, DUREE_MAX_SALON - (t - s.cree))) {
         if (terminee) { partiesLues.delete(partie); await stockage.retirer('partie:' + partie).catch(() => {}); } // plus rien à garder
+        memoriser(l, code, s, lu.v + 1, t);
         return r;
       }
       await pause(crypto.randomInt(10, 40 + essai * 15));
@@ -257,11 +355,19 @@ function creerSalons({ stockage, steam, maintenant = Date.now }) {
     });
   }
 
-  const etat = (sid, code) => modifier(code, (s, t) => {
-    const m = exigerMembre(s, sid);
-    if (t - m.vu > PRESENCE_ECRITURE) m.vu = t;
-    return vue(s, sid, t);
-  });
+  // marque : la vue que le navigateur affiche déjà. S'il n'y a rien de neuf en partie, on attend qu'il y en ait
+  async function etat(sid, code, marque, signal) {
+    if (!CODE_RE.test(code)) throw new Refus('introuvable');
+    const l = suivre(code);
+    l.vus.set(sid, maintenant());
+    const recent = marque && l.s && maintenant() - l.lu < RELECTURE; // déjà relu il y a moins d'1 s pour quelqu'un d'autre
+    let v = recent ? apercu(l, sid) : null;
+    if (!v || v.marque !== marque) v = await modifier(code, (s, t) => { exigerMembre(s, sid); return vue(s, sid, t); });
+    if (!marque || v.marque !== marque || !enAttente(v.etat)) return v;
+    v = apercu(l, sid);
+    if (v && v.marque !== marque) return v;
+    return attendre(l, code, sid, marque, signal);
+  }
 
   const quitter = (sid, code) => modifier(code, (s, t, qs) => { retirer(s, sid, t, qs); });
 
