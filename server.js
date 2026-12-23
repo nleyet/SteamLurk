@@ -202,6 +202,7 @@ app.post('/api/salon/rejoindre', action, salon((id, b) => salons.rejoindre(id, c
 app.post('/api/salon/quitter', action, salon((id, b) => salons.quitter(id, codeDe(b.code))));
 app.post('/api/salon/exclure', action, salon((id, b) => salons.exclure(id, codeDe(b.code), b.pid)));
 app.post('/api/salon/accord', action, salon((id, b) => salons.accorder(id, codeDe(b.code), b.bans)));
+app.post('/api/salon/regler', action, salon((id, b) => salons.regler(id, codeDe(b.code), { questions: b.questions, duree: b.duree })));
 app.post('/api/salon/lancer', action, salon((id, b) => salons.lancer(id, codeDe(b.code))));
 app.post('/api/salon/repondre', action, salon((id, b) => salons.repondre(id, codeDe(b.code), b.num, b.rep)));
 

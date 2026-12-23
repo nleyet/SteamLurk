@@ -100,6 +100,19 @@ test('partie : 15 questions variées, sans fuite de réponse', async () => {
   }
 });
 
+test('partie courte ou longue : bon nombre, et mêmes proportions', async () => {
+  const ctx = await contexte();
+  for (const n of [5, 10, 20, 25]) {
+    for (let k = 0; k < 20; k++) {
+      const qs = Q.generateQuestions(ctx, n);
+      assert.strictEqual(qs.length, n);
+      assert(qs.some((q) => q.gen === 'quiEvaluation'));
+      const generales = qs.filter((q) => ['culture', 'devine', 'notes', 'histoire'].includes(q.cat)).length;
+      assert(generales >= Math.floor(n / 3) && generales < n / 2 + 1, `${generales} questions générales sur ${n}`);
+    }
+  }
+});
+
 test('tout le monde en privé, Store en panne : pas de crash', async () => {
   const vide = { ...(await steam.getPlayerData(J(4))) };
   const ctx = await Q.prepareGame([{ ...vide, pid: 'a', name: 'A' }, { ...vide, pid: 'b', name: 'B', steamid: J(5) }], { ...steam, getGameInfos: async () => new Map() });

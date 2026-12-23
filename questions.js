@@ -13,6 +13,7 @@ const NB_QUESTIONS = 15;
 const MAX_JOUEURS = 8;
 const MAX_JEUX = 1500;        // jeux dont on demande les infos au Store
 const MAX_JEUX_SUCCES = 3;
+// Répartition d'une partie de 15 questions ; pour une autre longueur, les mêmes proportions (part)
 const MAX_PAR_CATEGORIE = 3;
 const MIN_EVALUATIONS = 2;    // la question vedette : au moins 2 par partie si possible
 const GENERALES = ['culture', 'devine', 'notes', 'histoire']; // pas besoin de connaître les joueurs
@@ -953,6 +954,7 @@ function generateQuestions(ctx, n = NB_QUESTIONS, eviter = []) {
   const fait = new Set();      // générateurs déjà utilisés
   const parCat = new Map();
   let nombres = 0;
+  const part = (x) => Math.max(1, round(x * n / NB_QUESTIONS));
 
   const essayer = (cat, gen, essais = 4) => {
     for (let k = 0; k < essais; k++) {
@@ -972,10 +974,10 @@ function generateQuestions(ctx, n = NB_QUESTIONS, eviter = []) {
     return false;
   };
 
-  for (let k = 0; k < MIN_EVALUATIONS && out.length < n; k++) essayer('evaluations', 'quiEvaluation', 12);
+  for (let k = 0; k < part(MIN_EVALUATIONS) && out.length < n; k++) essayer('evaluations', 'quiEvaluation', 12);
   // Puis des questions générales, qui marchent même avec des profils privés
   const generales = () => somme(GENERALES, (c) => parCat.get(c));
-  for (let k = 0; k < 40 && generales() < MIN_GENERALES && out.length < n; k++) {
+  for (let k = 0; k < 40 && generales() < part(MIN_GENERALES) && out.length < n; k++) {
     const cat = pick(GENERALES);
     const gen = pick(Object.keys(CATEGORIES[cat]).filter((g) => !fait.has(g)));
     if (gen && (parCat.get(cat) || 0) < 2) essayer(cat, gen);
@@ -986,8 +988,8 @@ function generateQuestions(ctx, n = NB_QUESTIONS, eviter = []) {
       let avance = false;
       for (const cat of shuffle(Object.keys(CATEGORIES))) {
         if (out.length >= n) break;
-        if (strict && (parCat.get(cat) || 0) >= MAX_PAR_CATEGORIE) continue;
-        if (strict && GENERALES.includes(cat) && generales() >= MAX_GENERALES) continue;
+        if (strict && (parCat.get(cat) || 0) >= part(MAX_PAR_CATEGORIE)) continue;
+        if (strict && GENERALES.includes(cat) && generales() >= part(MAX_GENERALES)) continue;
         for (const gen of shuffle(Object.keys(CATEGORIES[cat]))) {
           if (strict && fait.has(gen)) continue;
           const avant = out.length;
