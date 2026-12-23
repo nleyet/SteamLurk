@@ -39,6 +39,25 @@ function Joueurs({ v, agir }) {
   );
 }
 
+// L'hôte choisit, les autres voient le choix
+function Reglages({ v, agir, occupe, hote }) {
+  const { choix, ...r } = v.reglages;
+  if (!hote) return <p className="mb-4 font-bold text-white">{tr(`${r.questions} questions de ${r.duree} secondes`, `${r.questions} questions, ${r.duree} seconds each`)}</p>;
+  return [['questions', tr('Nombre de questions', 'Number of questions')], ['duree', tr('Secondes par question', 'Seconds per question')]].map(([cle, titre]) => (
+    <div key={cle} role="group" aria-label={titre} className="mb-4">
+      <p className="mb-2 text-sm text-doux">{titre}</p>
+      <div className="flex overflow-hidden rounded-sm bg-creux">
+        {choix[cle].map((x) => (
+          <button
+            key={x} type="button" aria-pressed={r[cle] === x} disabled={occupe} onClick={() => r[cle] !== x && agir('regler', { [cle]: x })}
+            className={`min-h-11 flex-1 font-bold tabular-nums ${r[cle] === x ? 'bg-tuile text-white' : 'text-doux hover:text-white'}`}
+          >{x}</button>
+        ))}
+      </div>
+    </div>
+  ));
+}
+
 const PLACES = ['order-2 bg-linear-to-b from-[#a87b1c] to-panneau text-white', 'order-1 bg-linear-to-b from-tuile to-panneau text-white', 'order-3 bg-linear-to-b from-tuile to-panneau text-white'];
 
 function Classement({ v }) {
@@ -94,6 +113,7 @@ export function Attente({ v, agir, occupe, erreur }) {
       <div className="grid gap-4">
         <Alerte>{message(erreur || v.erreur)}</Alerte>
         <Fenetre titre={fini ? tr('Nouvelle partie', 'New game') : tr('Partie', 'Game')}>
+          <Reglages v={v} agir={agir} occupe={occupe} hote={jeSuisHote} />
           <label className="mb-4 flex cursor-pointer items-start gap-3 text-sm">
             <input type="checkbox" className="mt-0.5 size-5 shrink-0 accent-ciel" checked={v.accords.moi} disabled={occupe} onChange={(e) => agir('accord', { bans: e.target.checked })} />
             <span>{tr('J\'accepte les questions sur les bans VAC.', 'I accept questions about VAC bans.')} <span className="text-doux">{tr('L\'accord de tous les joueurs est nécessaire', 'All players must agree')} ({v.accords.nombre}/{v.joueurs.length}).</span></span>

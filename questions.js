@@ -13,6 +13,7 @@ const NB_QUESTIONS = 15;
 const MAX_JOUEURS = 8;
 const MAX_JEUX = 1500;        // jeux dont on demande les infos au Store
 const MAX_JEUX_SUCCES = 3;
+// Répartition d'une partie de 15 questions ; pour une autre longueur, les mêmes proportions (part)
 const MAX_PAR_CATEGORIE = 3;
 const MIN_EVALUATIONS = 2;    // la question vedette : au moins 2 par partie si possible
 const GENERALES = ['culture', 'devine', 'notes', 'histoire']; // pas besoin de connaître les joueurs
@@ -72,6 +73,7 @@ async function prepareGame(joueurs, src, options = {}) {
     for (const g of p.games.values()) ajouter(g.appid, 1e6 + g.minutes);
     for (const l of [p.recents, p.wishlist, p.reviews]) for (const x of l || []) ajouter(x.appid, 1e6);
     if (p.enCours) ajouter(p.enCours, 1e9);
+    if (p.badgeFavori) ajouter(p.badgeFavori, 1e9);
   }
   const appids = [...poids].sort((a, b) => b[1] - a[1]).slice(0, MAX_JEUX).map(([id]) => id);
   const top = (await Promise.resolve().then(() => src.getPopulaires?.()).catch(() => null)) || [];
@@ -281,6 +283,7 @@ const sontAmis = (a, b) => !!(a.friends?.has(b.steamid) || b.friends?.has(a.stea
 const communs = (a, b) => (a.priv || b.priv ? NaN : [...a.games.keys()].filter((id) => b.games.has(id)).length);
 const amisCommuns = (a, b) => (a.friends && b.friends ? [...a.friends.keys()].filter((id) => b.friends.has(id)).length : NaN);
 const heures2w = (p) => enH(somme(p.recents || jeux(p), (g) => g.minutes2w));
+const minutesCoop = (ctx, p) => somme(jeux(p).filter((g) => ctx.safe.get(g.appid)?.coop), (g) => g.minutes);
 const minutesTag = (p, t) => p.tags.get(t)?.minutes || 0;
 
 // Tags joués par au moins 2 joueurs
@@ -512,6 +515,15 @@ const CATEGORIES = {
       const p = pick(ctx.pub);
       return p && nombre(t('Combien de jeux {nom} possède ?', 'How many games does {nom} own?', { nom: p.name }), p.games.size, { unit: 'jeu', joueurs: [p] });
     },
+    coopCommun(ctx) {
+      const d = deuxJoueurs(ctx.pub);
+      if (!d) return null;
+      const ensemble = (id) => d.every((p) => p.games.has(id));
+      const id = pick([...ctx.safe].filter(([x, i]) => i.coop && ensemble(x)).map(([x]) => x));
+      const faux = [...ctx.safe].filter(([x, i]) => i.coop && !ensemble(x)).map(([x]) => x);
+      const qui = (x) => { const l = d.filter((p) => p.games.has(x)); return l.length === 2 ? t('les deux', 'both') : l[0]?.name || t('aucun des deux', 'neither'); };
+      return id && quelJeu(ctx, t('Quel jeu coop {a} et {b} possèdent tous les deux ?', 'Which co-op game do both {a} and {b} own?', { a: d[0].name, b: d[1].name }), id, proches(ctx, id, faux), { joueurs: ids(d), valeur: qui });
+    },
     communsTous(ctx) {
       if (ctx.pub.length < 3) return null;
       const n = [...ctx.pub[0].games.keys()].filter((id) => ctx.pub.every((p) => p.games.has(id))).length;
@@ -602,6 +614,13 @@ const CATEGORIES = {
       const q = w && quiParmi(t('Qui possède déjà {jeu}, que {nom} a dans sa wishlist ?', 'Who already owns {jeu}, which is on {nom}\'s wishlist?', { jeu: nom(ctx, w.appid), nom: p.name }), ctx.pub.filter((x) => x !== p), (x) => x.games.has(w.appid));
       return q && { ...q, joueurs: [p.id] };
     },
+    numeroUn(ctx) { // seulement si la wishlist a été classée (rang 0 : jeu jamais classé)
+      const p = pick(ctx.players.filter((x) => x.wishlist?.some((w) => w.rang > 0)));
+      const tri = p ? p.wishlist.filter((w) => w.rang > 0).sort((a, b) => a.rang - b.rang) : [];
+      if (tri.length < 4 || tri[0].rang === tri[1].rang) return null;
+      return quelJeu(ctx, t('Quel jeu est en tête de la wishlist de {nom} ?', 'Which game is at the top of {nom}\'s wishlist?', { nom: p.name }), tri[0].appid, shuffle(tri.slice(1, 9).map((w) => w.appid)),
+        { joueurs: [p.id], valeur: (id) => t('n° {n}', 'No. {n}', { n: 1 + tri.findIndex((w) => w.appid === id) }) });
+    },
     nbWishlist(ctx) {
       const p = pick(ctx.players.filter((x) => x.wishlist));
       return p && nombre(t('Combien de jeux y a-t-il dans la wishlist de {nom} ?', 'How many games are on {nom}\'s wishlist?', { nom: p.name }), p.wishlist.length, { unit: 'jeu', joueurs: [p] });
@@ -640,6 +659,11 @@ const CATEGORIES = {
     nbBadges(ctx) {
       const p = pick(ctx.players.filter((x) => x.badges !== null));
       return p && nombre(t('Combien de badges Steam {nom} possède ?', 'How many Steam badges does {nom} have?', { nom: p.name }), p.badges, { unit: 'badge', joueurs: [p] });
+    },
+    badgeFavori(ctx) {
+      const p = pick(ctx.players.filter((x) => ctx.safe.has(x.badgeFavori)));
+      return p && quelJeu(ctx, t('De quel jeu vient le badge favori de {nom} ?', 'Which game is {nom}\'s favorite badge from?', { nom: p.name }), p.badgeFavori,
+        proches(ctx, p.badgeFavori, [...p.games.keys(), ...ctx.connus]), { joueurs: [p.id] });
     },
     xp(ctx) {
       const p = pick(ctx.players.filter((x) => x.xp !== null));
@@ -785,6 +809,11 @@ const CATEGORIES = {
       if (tri.length < 4 || tri[0][1] === tri[1][1]) return null;
       return quelMot(t('Quel studio {nom} a le plus joué ?', 'Which studio\'s games has {nom} played the most?', { nom: p.name }), tri[0][0], shuffle(tri.slice(1, 6)).map(([x]) => x), [p.id], [{ label: tri[0][0], value: enHeures(enH(tri[0][1])) }]);
     },
+    plusHeuresCoop: (ctx) => quiLePlus(t('Qui a le plus d\'heures sur des jeux jouables en coop ?', 'Who has the most hours in games with co-op?'), ctx.pub, (p) => enH(minutesCoop(ctx, p)), enHeures),
+    pourcentCoop(ctx) {
+      const p = pick(ctx.pub.filter((x) => minutesCoop(ctx, x) >= 60));
+      return p && nombre(t('Quel % de son temps {nom} passe sur des jeux jouables en coop ?', 'What % of their playtime does {nom} spend on games with co-op?', { nom: p.name }), round(100 * minutesCoop(ctx, p) / dureeTag(ctx, p)), { tol: TOL_POURCENT, unit: '%', joueurs: [p] });
+    },
     heuresTag(ctx) {
       const tag = tagPartage(ctx);
       const p = tag && pick(ctx.pub.filter((x) => minutesTag(x, tag) >= 60));
@@ -825,6 +854,14 @@ const CATEGORIES = {
     anneeSortie(ctx) {
       const id = pick(ctx.connus.filter((x) => dateADeviner(ctx.safe.get(x))));
       return id && enAnnee(t('En quelle année {jeu} est sorti (accès anticipé compris) ?', 'In what year was {jeu} released (early access included)?', { jeu: nom(ctx, id) }), ctx.safe.get(id).sortie);
+    },
+    jeuCoop(ctx) {
+      const id = pick(ctx.generaux.filter((x) => ctx.safe.get(x).coop));
+      return id && quelJeu(ctx, t('Lequel de ces jeux peut se jouer en coop ?', 'Which of these games can be played in co-op?'), id, proches(ctx, id, ctx.generaux.filter((x) => ctx.safe.get(x).coop === false)));
+    },
+    memeEcran(ctx) {
+      const id = pick(ctx.generaux.filter((x) => ctx.safe.get(x).memeEcran));
+      return id && quelJeu(ctx, t('Lequel de ces jeux peut se jouer à plusieurs sur le même écran ?', 'Which of these games can be played by several people on the same screen?'), id, proches(ctx, id, ctx.generaux.filter((x) => ctx.safe.get(x).memeEcran === false)));
     },
     metacritic(ctx) {
       const id = pick([...ctx.metacritic.keys()]);
@@ -953,6 +990,7 @@ function generateQuestions(ctx, n = NB_QUESTIONS, eviter = []) {
   const fait = new Set();      // générateurs déjà utilisés
   const parCat = new Map();
   let nombres = 0;
+  const part = (x) => Math.max(1, round(x * n / NB_QUESTIONS));
 
   const essayer = (cat, gen, essais = 4) => {
     for (let k = 0; k < essais; k++) {
@@ -972,10 +1010,10 @@ function generateQuestions(ctx, n = NB_QUESTIONS, eviter = []) {
     return false;
   };
 
-  for (let k = 0; k < MIN_EVALUATIONS && out.length < n; k++) essayer('evaluations', 'quiEvaluation', 12);
+  for (let k = 0; k < part(MIN_EVALUATIONS) && out.length < n; k++) essayer('evaluations', 'quiEvaluation', 12);
   // Puis des questions générales, qui marchent même avec des profils privés
   const generales = () => somme(GENERALES, (c) => parCat.get(c));
-  for (let k = 0; k < 40 && generales() < MIN_GENERALES && out.length < n; k++) {
+  for (let k = 0; k < 40 && generales() < part(MIN_GENERALES) && out.length < n; k++) {
     const cat = pick(GENERALES);
     const gen = pick(Object.keys(CATEGORIES[cat]).filter((g) => !fait.has(g)));
     if (gen && (parCat.get(cat) || 0) < 2) essayer(cat, gen);
@@ -986,8 +1024,8 @@ function generateQuestions(ctx, n = NB_QUESTIONS, eviter = []) {
       let avance = false;
       for (const cat of shuffle(Object.keys(CATEGORIES))) {
         if (out.length >= n) break;
-        if (strict && (parCat.get(cat) || 0) >= MAX_PAR_CATEGORIE) continue;
-        if (strict && GENERALES.includes(cat) && generales() >= MAX_GENERALES) continue;
+        if (strict && (parCat.get(cat) || 0) >= part(MAX_PAR_CATEGORIE)) continue;
+        if (strict && GENERALES.includes(cat) && generales() >= part(MAX_GENERALES)) continue;
         for (const gen of shuffle(Object.keys(CATEGORIES[cat]))) {
           if (strict && fait.has(gen)) continue;
           const avant = out.length;

@@ -161,6 +161,49 @@ test('Steam en panne pour un joueur, ou hôte parti pendant la préparation : pa
   assert.strictEqual(v.joueurs.length, 3);
 });
 
+test('réglages : l\'hôte choisit, hors partie, parmi les valeurs prévues', async () => {
+  let heure = Date.now();
+  const stockage = stockageMemoire();
+  const S = creerSalons({ stockage, steam, maintenant: () => heure });
+  const { code, reglages } = await S.creer(J(1));
+  assert.deepStrictEqual([reglages.questions, reglages.duree], [15, 15]);
+  await S.rejoindre(J(2), code);
+  await S.rejoindre(J(3), code);
+  await refuse(S.regler(J(2), code, { questions: 5 }), 'pas_hote');
+  for (const x of [{ questions: 7 }, { questions: '5' }, { questions: 1000 }, { duree: 0 }, { duree: null }, { questions: 5, duree: 1 }]) await refuse(S.regler(J(1), code, x), 'format');
+  await S.regler(J(1), code, { questions: 5 });
+  await S.regler(J(1), code, { duree: 30 });
+  let v = await S.etat(J(2), code);
+  assert.deepStrictEqual([v.reglages.questions, v.reglages.duree], [5, 30]);
+
+  v = await S.lancer(J(1), code);
+  assert.deepStrictEqual([v.question.total, v.duree, v.restant], [5, 30000, 30000]);
+  await refuse(S.regler(J(1), code, { questions: 10 }), 'en_cours');
+  const { q } = (await stockage.lireSalon(code)).s;
+  const bonne = q.type === 'number' ? String(q.answer) : q.multi ? q.answers : q.answers[0];
+  heure += 20000; // au-delà des 15 s d'origine : la question est toujours ouverte
+  for (const n of [2, 3]) await S.etat(J(n), code);
+  v = await S.repondre(J(1), code, 1, bonne);
+  assert.deepStrictEqual([v.etat, v.monTemps], ['question', 20000]);
+  heure += 10000; // chrono à zéro : 25 points de vitesse, comme avec 15 s
+  await S.repondre(J(2), code, 1, bonne);
+  v = await S.repondre(J(3), code, 1, bonne);
+  assert.strictEqual(v.revelation.reponses[1].vitesse, 25);
+  let nb = 1;
+  while (v.etat !== 'fin') {
+    heure += v.etat === 'question' ? 31100 : 6100;
+    for (const n of [2, 3, 1]) v = await S.etat(J(n), code);
+    if (v.question) nb = v.question.num;
+  }
+  assert.strictEqual(nb, 5);
+  assert.strictEqual(v.reglages.questions, 5); // gardé pour la revanche
+
+  const lu = await stockage.lireSalon(code); // salon créé avant cette version
+  delete lu.s.reglages;
+  await stockage.ecrireSalon(code, lu.v, lu.s, 1e6);
+  assert.strictEqual((await S.etat(J(1), code)).reglages.questions, 15);
+});
+
 test('choix du stockage', () => {
   assert.strictEqual(choisirStockage({}).type, 'memoire');
   assert.strictEqual(choisirStockage({ VERCEL: '1' }), null);

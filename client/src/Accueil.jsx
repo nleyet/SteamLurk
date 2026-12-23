@@ -8,7 +8,7 @@ export function Connexion({ invitation, erreur }) {
     <div className="grid items-center gap-8 md:grid-cols-[1.4fr_1fr] md:py-10">
       <div className="animate-monte">
         <h2 className="text-4xl leading-tight font-bold text-balance sm:text-6xl">{tr('Le quiz basé sur vos comptes\u00a0Steam', 'The quiz built from your Steam\u00a0accounts')}</h2>
-        <p className="mt-4 max-w-lg text-lg text-doux">{tr('SteamLurk crée 15 questions à partir du temps de jeu, des wishlists et des évaluations de chaque joueur. De 2 à 8 joueurs.', 'SteamLurk creates 15 questions from each player\'s playtime, wishlist and reviews. For 2 to 8 players.')}</p>
+        <p className="mt-4 max-w-lg text-lg text-doux">{tr('SteamLurk crée un quiz à partir du temps de jeu, des wishlists et des évaluations de chaque joueur. De 2 à 8 joueurs.', 'SteamLurk creates a quiz from each player\'s playtime, wishlist and reviews. For 2 to 8 players.')}</p>
         {invitation && <p className="mt-5 text-xl font-bold text-ciel">{tr('Invitation au salon', 'Invitation to room')} {invitation}</p>}
         <a href={`/auth/steam${invitation ? `?salon=${invitation}` : ''}`} className={`${styleBouton(true, 'text-xl')} mt-7 min-h-16 px-8`}>{tr('Se connecter avec Steam', 'Sign in with Steam')}</a>
         <div className="mt-5 max-w-lg"><Alerte>{message(erreur)}</Alerte></div>

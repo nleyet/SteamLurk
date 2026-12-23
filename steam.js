@@ -57,7 +57,7 @@ async function getProfil(steamid) {
 async function getPlayerData(steamid) {
   verifierId(steamid);
   const q = `key=${cle()}&steamid=${steamid}`;
-  const [p, games, amis, niveau, badges, recents, souhaits, reviews] = await Promise.all([
+  const [p, games, amis, niveau, badges, recents, souhaits, favori, reviews] = await Promise.all([
     lireResume(steamid),
     lireJeux(steamid),
     optionnel(getJson(`${API}/ISteamUser/GetFriendList/v1/?${q}&relationship=friend`)),
@@ -65,6 +65,7 @@ async function getPlayerData(steamid) {
     optionnel(getJson(`${API}/IPlayerService/GetBadges/v1/?${q}`)),
     optionnel(getJson(`${API}/IPlayerService/GetRecentlyPlayedGames/v1/?${q}`)),
     optionnel(getJson(`${API}/IWishlistService/GetWishlist/v1/?${q}`)),
+    optionnel(getJson(`${API}/IPlayerService/GetFavoriteBadge/v1/?${q}`)),
     optionnel(getReviews(steamid)),
   ]);
   const niv = niveau?.response?.player_level;
@@ -83,7 +84,8 @@ async function getPlayerData(steamid) {
       .map((f) => ({ steamid: f.steamid, depuis: nb(f.friend_since) })) || null,
     recents: games && tableau(recents?.response?.games)?.map((g) => ({ appid: Number(g.appid), minutes2w: nb(g.playtime_2weeks) })) || null,
     // liste vide = privée ou vide, impossible à distinguer : traitée comme inconnue
-    wishlist: tableau(souhaits?.response?.items)?.map((w) => ({ appid: Number(w.appid), ajout: nb(w.date_added) })) || null,
+    wishlist: tableau(souhaits?.response?.items)?.map((w) => ({ appid: Number(w.appid), ajout: nb(w.date_added), rang: nb(w.priority) })) || null,
+    badgeFavori: Number(favori?.response?.appid) || null, // jeu du badge ; rien pour un badge Steam (ancienneté, soldes…)
     reviews: reviews || [],
     private: !games?.length,
   };
@@ -134,6 +136,9 @@ const TAGS_EXCLUS = new Set([6650, 12095, 9130, 40500, 44868, 180368, 4345, 5228
 // Date du Store trompeuse : Counter-Strike 2 y garde celle de CS:GO, les autres celle de leur version finale
 // alors qu'on y jouait bien avant (Rust, Bannerlord, Subnautica, Unturned, Don't Starve Together, ARK, Divinity 2, Satisfactory, Baldur's Gate 3)
 const DATE_TROMPEUSE = new Set([730, 252490, 261550, 264710, 304930, 322330, 346110, 435150, 526870, 1086940]);
+// Modes de jeu du Store : coop (toutes formes), et à plusieurs sur le même écran
+const COOP = [9, 38, 39, 48];
+const MEME_ECRAN = [24, 37, 39];
 const LOT = 100;
 const INFOS_TTL = 6 * 60 * 60 * 1000;
 const cacheInfos = new Map(); // appid -> { info, exp }
@@ -163,6 +168,8 @@ const premiereSortie = (r) => { const d = Math.min(...[r?.original_release_date,
 function lireInfo(x, noms, nameEn) {
   if (x.success !== 1 || x.visible === false || x.type !== 0 || !x.name) return null;
   const promo = x.best_purchase_option;
+  const modes = tableau(x.categories?.supported_player_categoryids);
+  const a = (liste) => (modes?.length ? modes.some((m) => liste.includes(m)) : null); // null : inconnu
   const tags = (x.tagids || []).slice(0, 10).filter((t) => !TAGS_EXCLUS.has(t) && noms.fr.has(t));
   return {
     name: String(x.name).slice(0, 100),
@@ -174,6 +181,8 @@ function lireInfo(x, noms, nameEn) {
     image: lireImage(x.assets),
     note: nb(x.reviews?.summary_filtered?.review_count) >= 500 ? { pct: nb(x.reviews.summary_filtered.percent_positive), nb: nb(x.reviews.summary_filtered.review_count) } : null,
     deck: nb(x.platforms?.steam_deck_compat_category), // 3 vérifié, 2 jouable, 1 non pris en charge, 0 inconnu
+    coop: a(COOP),
+    memeEcran: a(MEME_ECRAN),
     gratuit: x.is_free === true,
     sortie: DATE_TROMPEUSE.has(x.appid) ? null : premiereSortie(x.release),
     prix: x.is_free ? null : nb(promo?.original_price_in_cents || promo?.final_price_in_cents) / 100 || null,

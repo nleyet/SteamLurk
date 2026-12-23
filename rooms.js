@@ -12,9 +12,10 @@ const LETTRES = 'ABCDEFGHJKLMNPQRSTUVWXYZ'; // sans I ni O (confusion avec 1 et 
 const CODE_RE = /^[A-HJ-NP-Z]{6}$/;
 const MIN_JOUEURS = 2;
 const MAX_JOUEURS = 8;
-const NB_QUESTIONS = 15;
 const MIN_QUESTIONS = 3;
-const DUREE_QUESTION = 15 * 1000;
+// Ce que l'hôte peut régler, et les valeurs de départ (duree : secondes par question)
+const CHOIX = { questions: [5, 10, 15, 20, 25], duree: [10, 15, 20, 30] };
+const REGLAGES = { questions: 15, duree: 15 };
 const DUREE_REVELATION = 6 * 1000;
 const MARGE_RESEAU = 1000;
 const DUREE_PREPARATION = 90 * 1000;
@@ -64,6 +65,8 @@ const nouveauMembre = (steamid, profil, membres, t) => ({
 });
 
 // ---------- Règles du jeu (fonctions pures : état + heure) ----------
+const reglagesDe = (s) => s.reglages || REGLAGES; // salon créé avant les réglages
+const dureeQuestion = (s) => reglagesDe(s).duree * 1000;
 const membre = (s, sid) => s.membres.find((m) => m.sid === sid);
 const present = (m, t) => t - m.vu < ABSENT;
 const horsPartie = (s) => s.etat === 'lobby' || s.etat === 'fin';
@@ -78,14 +81,14 @@ function questionSuivante(s, t, qs) {
   s.num++;
   s.total = s.num + pretes(s, qs).length;
   s.etat = 'question';
-  s.fin = t + DUREE_QUESTION;
+  s.fin = t + dureeQuestion(s);
 }
 
 function reveler(s, t) {
   s.etat = 'revelation';
   s.fin = t + DUREE_REVELATION;
   const joueurs = s.membres.filter((m) => m.joue && s.reponses[m.sid]);
-  const notes = Q.noter(s.q, joueurs.map((m) => ({ id: m.sid, ...s.reponses[m.sid] })), DUREE_QUESTION);
+  const notes = Q.noter(s.q, joueurs.map((m) => ({ id: m.sid, ...s.reponses[m.sid] })), dureeQuestion(s));
   for (const m of joueurs) {
     const { rep, temps } = s.reponses[m.sid];
     s.reponses[m.sid] = { rep, temps, points: 0, ...notes.get(m.sid) };
@@ -144,6 +147,7 @@ function vue(s, sid, t) {
       pid: m.pid, name: m.name, avatar: m.avatar, prive: m.prive, joue: m.joue, score: m.score, present: present(m, t),
     })),
     accords: { moi: moi.bans, nombre: s.membres.filter((m) => m.bans).length }, // combien, jamais qui
+    reglages: { ...reglagesDe(s), choix: CHOIX },
     erreur: s.erreur || null,
     min: MIN_JOUEURS,
     max: MAX_JOUEURS,
@@ -151,7 +155,7 @@ function vue(s, sid, t) {
   if (s.etat !== 'question' && s.etat !== 'revelation') return v;
   v.question = { ...Q.toPublic(s.q), num: s.num, total: s.total };
   v.restant = Math.max(0, s.fin - t);
-  v.duree = s.etat === 'question' ? DUREE_QUESTION : DUREE_REVELATION;
+  v.duree = s.etat === 'question' ? dureeQuestion(s) : DUREE_REVELATION;
   v.maReponse = s.reponses[sid]?.rep ?? null;
   const ayantRepondu = s.membres.filter((m) => m.joue && s.reponses[m.sid]);
   if (s.etat === 'question') {
@@ -219,7 +223,7 @@ function creerSalons({ stockage, steam, maintenant = Date.now }) {
 
   // Un profil en erreur ne bloque pas les autres : il joue, mais aucune question ne porte sur ses données
   const donneesDe = (sid) => steam.getPlayerData(sid).catch(() => ({
-    steamid: sid, created: null, enCours: null, level: null, badges: null, xp: null, games: null, friends: null, recents: null, wishlist: null, reviews: [],
+    steamid: sid, created: null, enCours: null, level: null, badges: null, xp: null, games: null, friends: null, recents: null, wishlist: null, badgeFavori: null, reviews: [],
   }));
 
   async function creer(sid) {
@@ -228,7 +232,7 @@ function creerSalons({ stockage, steam, maintenant = Date.now }) {
       const t = maintenant();
       const code = Array.from({ length: 6 }, () => LETTRES[crypto.randomInt(LETTRES.length)]).join('');
       const s = {
-        code, cree: t, hote: sid, membres: [nouveauMembre(sid, profil, [], t)], bannis: [],
+        code, cree: t, hote: sid, membres: [nouveauMembre(sid, profil, [], t)], bannis: [], reglages: { ...REGLAGES },
         etat: 'lobby', partie: null, pos: 0, num: 0, total: 0, q: null, reponses: {}, partis: [], vues: [], fin: 0, lance: 0, erreur: null,
       };
       if (await stockage.ecrireSalon(code, 0, s, DUREE_MAX_SALON)) return vue(s, sid, t);
@@ -277,6 +281,19 @@ function creerSalons({ stockage, steam, maintenant = Date.now }) {
     return vue(s, sid, t);
   });
 
+  const regler = (sid, code, demande) => modifier(code, (s, t) => {
+    exigerHote(s, sid);
+    if (!horsPartie(s)) throw new Refus('en_cours');
+    const nouveaux = { ...reglagesDe(s) };
+    for (const [cle, permis] of Object.entries(CHOIX)) {
+      if (demande[cle] === undefined) continue;
+      if (!permis.includes(demande[cle])) throw new Refus('format');
+      nouveaux[cle] = demande[cle];
+    }
+    s.reglages = nouveaux;
+    return vue(s, sid, t);
+  });
+
   const repondre = (sid, code, num, brute) => modifier(code, (s, t) => {
     const m = exigerMembre(s, sid);
     if (s.etat !== 'question' || num !== s.num) throw new Refus('trop_tard');
@@ -284,7 +301,8 @@ function creerSalons({ stockage, steam, maintenant = Date.now }) {
     if (s.reponses[sid]) throw new Refus('deja');
     const rep = Q.lireReponse(s.q, brute);
     if (rep === null) throw new Refus('format');
-    const temps = Math.min(DUREE_QUESTION, Math.max(0, DUREE_QUESTION - (s.fin - t)));
+    const duree = dureeQuestion(s);
+    const temps = Math.min(duree, Math.max(0, duree - (s.fin - t)));
     s.reponses[sid] = { rep, temps }; // points calculés à la révélation, quand on connaît l'ordre
     m.vu = t;
     avancer(s, t, null); // tout le monde a répondu : révélation immédiate
@@ -300,7 +318,7 @@ function creerSalons({ stockage, steam, maintenant = Date.now }) {
 
   async function lancer(sid, code) {
     const partie = crypto.randomBytes(9).toString('base64url');
-    const { joueurs, bans, vues } = await modifier(code, (s, t) => {
+    const { joueurs, bans, vues, nombre } = await modifier(code, (s, t) => {
       exigerHote(s, sid);
       if (!horsPartie(s)) throw new Refus('en_cours');
       if (t - s.lance < DELAI_ENTRE_PARTIES) throw new Refus('trop_vite');
@@ -308,14 +326,14 @@ function creerSalons({ stockage, steam, maintenant = Date.now }) {
       if (la.length < MIN_JOUEURS) throw new Refus('pas_assez');
       s.membres.forEach((m) => { m.joue = la.includes(m); m.score = 0; });
       Object.assign(s, { etat: 'chargement', partie, pos: 0, num: 0, total: 0, q: null, reponses: {}, partis: [], erreur: null, lance: t, fin: t + DUREE_PREPARATION });
-      return { joueurs: la.map(({ sid: id, pid, name }) => ({ sid: id, pid, name })), bans: la.every((m) => m.bans), vues: s.vues };
+      return { joueurs: la.map(({ sid: id, pid, name }) => ({ sid: id, pid, name })), bans: la.every((m) => m.bans), vues: s.vues, nombre: reglagesDe(s).questions };
     });
 
     let questions = null;
     try {
       const donnees = await Promise.all(joueurs.map(async (j) => ({ ...(await donneesDe(j.sid)), pid: j.pid, name: j.name })));
       const ctx = await Q.prepareGame(donnees, steam, { bans });
-      questions = Q.generateQuestions(ctx, NB_QUESTIONS, vues); // les données brutes ne sont pas gardées
+      questions = Q.generateQuestions(ctx, nombre, vues); // les données brutes ne sont pas gardées
       if (questions.length >= MIN_QUESTIONS) {
         await stockage.mettre('partie:' + partie, questions, DUREE_MAX_SALON);
         garder(partie, questions);
@@ -342,7 +360,7 @@ function creerSalons({ stockage, steam, maintenant = Date.now }) {
     });
   }
 
-  return { creer, rejoindre, etat, quitter, exclure, accorder, repondre, lancer, capture };
+  return { creer, rejoindre, etat, quitter, exclure, accorder, regler, repondre, lancer, capture };
 }
 
 module.exports = { creerSalons, Refus };

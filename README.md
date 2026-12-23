@@ -19,13 +19,14 @@ This project is entirely vibecoded, I made it open source in case anybody would 
 
 ![A question: who wrote this review of Counter-Strike 2?](docs/captures/question-en.png)
 
-Who wrote this review? Who has the largest share of games they never launched? How many hours does Bob have in Counter-Strike 2? SteamLurk reads the public data of your Steam accounts and turns it into a 15-question quiz for 2 to 8 players, right in the browser. The site is in English and French, and each player in a room plays in their own language.
+Who wrote this review? Who has the largest share of games they never launched? How many hours does Bob have in Counter-Strike 2? SteamLurk reads the public data of your Steam accounts and turns it into a quiz for 2 to 8 players, right in the browser. The site is in English and French, and each player in a room plays in their own language.
 
 ## How to play
 
 1. Sign in with Steam.
 2. Create a room and send the link or the code to your friends.
-3. Answer the 15 questions. You have 15 seconds for each one.
+3. The host chooses the number of questions (5 to 25) and the time to answer (10 to 30 seconds). Default: 15 questions, 15 seconds each.
+4. Answer as fast as you can.
 
 For the game to ask questions about you, "Game details" must be public in your [Steam privacy settings](https://steamcommunity.com/my/edit/settings). You can still play with a private profile, but very few questions will be about you.
 
