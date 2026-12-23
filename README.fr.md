@@ -104,10 +104,6 @@ Serveur Node.js et Express, interface React et Tailwind CSS, salons partagés da
 
 **Ajouter une question** : écrivez une fonction de plus dans `CATEGORIES` (`questions.js`). Elle renvoie `null` si les données manquent. Ses textes s'écrivent dans les deux langues : `t('Qui possède {jeu} ?', 'Who owns {jeu}?', { jeu })`. Pour les mauvaises réponses, utilisez `proches()` plutôt qu'un tirage au hasard. La liste des données utilisées et de celles qui restent à exploiter est dans [docs/donnees-steam.md](docs/donnees-steam.md).
 
-## Auteur
-
-[lenyet](https://github.com/nleyet).
-
 ## Licence
 
 [AGPL-3.0](LICENSE). Vous pouvez réutiliser et modifier le code, à condition de publier vos modifications sous la même licence, y compris si vous le proposez comme un service en ligne.
