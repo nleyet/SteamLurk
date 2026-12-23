@@ -183,7 +183,12 @@ const codeDe = (x) => (typeof x === 'string' ? x.toUpperCase().replace(/[^A-Z]/g
 const memeSite = (req, res, next) => (req.headers.origin === ORIGINE ? next() : res.status(403).json({ erreur: 'origine' }));
 const action = [actionLimiter, memeSite, express.json({ limit: '4kb' })];
 
-app.get('/api/salon/:code', etatLimiter, salon((id, _b, req) => salons.etat(id, codeDe(req.params.code))));
+// ?vu=marque : en partie, la réponse attend qu'il y ait du nouveau (6 s au plus). Page fermée : on arrête d'attendre
+app.get('/api/salon/:code', etatLimiter, salon((id, _b, req) => {
+  const depart = new AbortController();
+  req.res.once('close', () => depart.abort());
+  return salons.etat(id, codeDe(req.params.code), typeof req.query.vu === 'string' ? req.query.vu : undefined, depart.signal);
+}));
 app.get('/api/salon/:code/capture/:num', etatLimiter, async (req, res) => {
   res.set('Cache-Control', 'no-store');
   try {
