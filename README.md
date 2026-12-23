@@ -11,6 +11,10 @@
 [![AGPL-3.0 license](https://img.shields.io/badge/license-AGPL--3.0-1a7fd0)](LICENSE)
 ![Node 24](https://img.shields.io/badge/node-24-5c8a14)
 
+## Disclaimer
+
+This project is entirely vibecoded, I made it open source in case anybody would want to self-host it, or improve on it for their friend group without having to spend 20$ on a Claude subscription
+
 </div>
 
 ![A question: who wrote this review of Counter-Strike 2?](docs/captures/question-en.png)
@@ -98,10 +102,6 @@ Node.js and Express server, React and Tailwind CSS interface, rooms shared throu
 | `test/` | Tests, with a fake Steam |
 
 **Add a question**: write one more function in `CATEGORIES` (`questions.js`). It returns `null` when data is missing. Its texts are written in both languages: `t('Qui possède {jeu} ?', 'Who owns {jeu}?', { jeu })`. For wrong answers, use `proches()` (similar games) instead of a random pick. The data already used, and what is left to explore, is listed in [docs/donnees-steam.md](docs/donnees-steam.md) (in French).
-
-## Disclaimer
-
-<!-- Write your disclaimer here, in place of this line. -->
 
 ## Author
 
