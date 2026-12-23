@@ -79,12 +79,21 @@ function repondre(u) {
   }
 }
 
+// Steam confirme (ou non) une signature. sig=bonne : valide ; sig=panne : Steam ne répond pas
+function verifierConnexion(opts) {
+  const b = new URLSearchParams(opts.body);
+  if (b.get('openid.sig') === 'panne') throw new Error('réseau');
+  const ok = opts.method === 'POST' && b.get('openid.mode') === 'check_authentication' && b.get('openid.sig') === 'bonne';
+  return new Response(`ns:http://specs.openid.net/auth/2.0\nis_valid:${ok}\n`);
+}
+
 function installer({ storeReel = false } = {}) {
   const vrai = globalThis.fetch;
   globalThis.fetch = async (url, opts) => {
     const u = new URL(String(url));
     if (!/(^|\.)(steampowered\.com|steamcommunity\.com)$/.test(u.hostname)) return vrai(url, opts);
     if (storeReel && /IStore(Browse)?Service|ISteamCharts|GetNumberOfCurrentPlayers|GetGlobalAch|appdetails/.test(u.pathname)) return vrai(url, opts);
+    if (u.pathname === '/openid/login') return verifierConnexion(opts);
     const r = repondre(u);
     if (r === undefined || r === null) return new Response('{}', { status: r === null ? 401 : 404 });
     return typeof r === 'string' ? new Response(r) : Response.json(r);
