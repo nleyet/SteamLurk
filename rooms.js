@@ -15,7 +15,7 @@ const MAX_JOUEURS = 8;
 const MIN_QUESTIONS = 3;
 // Ce que l'hôte peut régler, et les valeurs de départ (duree : secondes par question)
 const CHOIX = { questions: [5, 10, 15, 20, 25], duree: [10, 15, 20, 30] };
-const REGLAGES = { questions: 15, duree: 15 };
+const REGLAGES = { questions: 15, duree: 15, exclus: [] }; // exclus : catégories de questions bannies
 const DUREE_REVELATION = 6 * 1000;
 const MARGE_RESEAU = 1000;
 const DUREE_PREPARATION = 90 * 1000;
@@ -65,7 +65,7 @@ const nouveauMembre = (steamid, profil, membres, t) => ({
 });
 
 // ---------- Règles du jeu (fonctions pures : état + heure) ----------
-const reglagesDe = (s) => s.reglages || REGLAGES; // salon créé avant les réglages
+const reglagesDe = (s) => ({ ...REGLAGES, ...s.reglages }); // un salon créé avant une mise à jour peut manquer d'un réglage
 const dureeQuestion = (s) => reglagesDe(s).duree * 1000;
 const membre = (s, sid) => s.membres.find((m) => m.sid === sid);
 const present = (m, t) => t - m.vu < ABSENT;
@@ -147,7 +147,7 @@ function vue(s, sid, t) {
       pid: m.pid, name: m.name, avatar: m.avatar, prive: m.prive, joue: m.joue, score: m.score, present: present(m, t),
     })),
     accords: { moi: moi.bans, nombre: s.membres.filter((m) => m.bans).length }, // combien, jamais qui
-    reglages: { ...reglagesDe(s), choix: CHOIX },
+    reglages: { ...reglagesDe(s), ...(horsPartie(s) ? { choix: CHOIX, familles: Q.THEMES } : {}) },
     erreur: s.erreur || null,
     min: MIN_JOUEURS,
     max: MAX_JOUEURS,
@@ -290,6 +290,11 @@ function creerSalons({ stockage, steam, maintenant = Date.now }) {
       if (!permis.includes(demande[cle])) throw new Refus('format');
       nouveaux[cle] = demande[cle];
     }
+    if (demande.exclus !== undefined) {
+      if (!Array.isArray(demande.exclus) || !demande.exclus.every((x) => Q.IDS_THEMES.includes(x))) throw new Refus('format');
+      nouveaux.exclus = Q.IDS_THEMES.filter((x) => demande.exclus.includes(x));
+      if (nouveaux.exclus.length === Q.IDS_THEMES.length) throw new Refus('aucun_theme');
+    }
     s.reglages = nouveaux;
     return vue(s, sid, t);
   });
@@ -318,7 +323,7 @@ function creerSalons({ stockage, steam, maintenant = Date.now }) {
 
   async function lancer(sid, code) {
     const partie = crypto.randomBytes(9).toString('base64url');
-    const { joueurs, bans, vues, nombre } = await modifier(code, (s, t) => {
+    const { joueurs, bans, vues, nombre, exclus } = await modifier(code, (s, t) => {
       exigerHote(s, sid);
       if (!horsPartie(s)) throw new Refus('en_cours');
       if (t - s.lance < DELAI_ENTRE_PARTIES) throw new Refus('trop_vite');
@@ -326,14 +331,14 @@ function creerSalons({ stockage, steam, maintenant = Date.now }) {
       if (la.length < MIN_JOUEURS) throw new Refus('pas_assez');
       s.membres.forEach((m) => { m.joue = la.includes(m); m.score = 0; });
       Object.assign(s, { etat: 'chargement', partie, pos: 0, num: 0, total: 0, q: null, reponses: {}, partis: [], erreur: null, lance: t, fin: t + DUREE_PREPARATION });
-      return { joueurs: la.map(({ sid: id, pid, name }) => ({ sid: id, pid, name })), bans: la.every((m) => m.bans), vues: s.vues, nombre: reglagesDe(s).questions };
+      return { joueurs: la.map(({ sid: id, pid, name }) => ({ sid: id, pid, name })), bans: la.every((m) => m.bans), vues: s.vues, nombre: reglagesDe(s).questions, exclus: reglagesDe(s).exclus };
     });
 
     let questions = null;
     try {
       const donnees = await Promise.all(joueurs.map(async (j) => ({ ...(await donneesDe(j.sid)), pid: j.pid, name: j.name })));
       const ctx = await Q.prepareGame(donnees, steam, { bans });
-      questions = Q.generateQuestions(ctx, nombre, vues); // les données brutes ne sont pas gardées
+      questions = Q.generateQuestions(ctx, nombre, vues, exclus); // les données brutes ne sont pas gardées
       if (questions.length >= MIN_QUESTIONS) {
         await stockage.mettre('partie:' + partie, questions, DUREE_MAX_SALON);
         garder(partie, questions);
@@ -348,7 +353,7 @@ function creerSalons({ stockage, steam, maintenant = Date.now }) {
       if (s.etat !== 'chargement' || s.partie !== partie) return resultat();
       if (!questions) {
         s.etat = 'lobby';
-        s.erreur = 'preparation';
+        s.erreur = exclus.length ? 'themes' : 'preparation';
         s.lance = 0;
         return resultat();
       }

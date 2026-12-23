@@ -12,6 +12,8 @@ const MESSAGES = {
   stockage: ['Le site n\'est pas encore configuré : il manque la base Redis.', 'The site is not set up yet: the Redis database is missing.'],
   config: ['Le site n\'est pas encore configuré : il manque des variables d\'environnement.', 'The site is not set up yet: environment variables are missing.'],
   preparation: ['Les données Steam sont insuffisantes pour créer une partie. Vérifiez que vos profils sont publics, puis relancez.', 'There is not enough Steam data to create a game. Check that your profiles are public, then start again.'],
+  themes: ['Pas assez de questions avec ces thèmes. Autorisez-en d\'autres ou vérifiez que vos profils sont publics, puis relancez.', 'Not enough questions with these topics. Allow more of them or check that your profiles are public, then start again.'],
+  aucun_theme: ['Gardez au moins un thème.', 'Keep at least one topic.'],
   login: ['La connexion à Steam a échoué. Réessayez.', 'Steam sign-in failed. Try again.'],
   reseau: ['Connexion perdue. Nouvelle tentative en cours…', 'Connection lost. Trying again…'],
 };

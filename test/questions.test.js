@@ -134,6 +134,23 @@ test('partie courte ou longue : bon nombre, et mêmes proportions', async () => 
   }
 });
 
+test('thèmes bannis : jamais posés, et la partie garde sa longueur', async () => {
+  assert.deepStrictEqual([...Q.IDS_THEMES, 'bans'].sort(), Object.keys(Q.CATEGORIES).sort()); // une nouvelle catégorie doit avoir sa place
+  const ctx = await contexte({ bans: true });
+  const GENERALES = ['culture', 'devine', 'notes', 'histoire'];
+  const cas = [['evaluations'], ['kills', 'succes', 'amis'], GENERALES, Q.IDS_THEMES.filter((x) => !GENERALES.includes(x)), Q.IDS_THEMES.filter((x) => x !== 'heures' && x !== 'histoire')];
+  for (const exclus of cas) {
+    for (const n of [5, 15, 25]) {
+      for (let k = 0; k < 8; k++) {
+        const qs = Q.generateQuestions(ctx, n, [], exclus);
+        assert.strictEqual(qs.length, n, exclus.join());
+        assert(!qs.some((q) => exclus.includes(q.cat)), exclus.join());
+        assert.strictEqual(new Set(qs.map((q) => q.cle)).size, n);
+      }
+    }
+  }
+});
+
 test('tout le monde en privé, Store en panne : pas de crash', async () => {
   const vide = { ...(await steam.getPlayerData(J(4))) };
   const ctx = await Q.prepareGame([{ ...vide, pid: 'a', name: 'A' }, { ...vide, pid: 'b', name: 'B', steamid: J(5) }], { ...steam, getGameInfos: async () => new Map() });

@@ -980,17 +980,31 @@ const CATEGORIES = {
   },
 };
 
+// Ce que l'hôte peut bannir : des familles, faites de catégories. « bans » n'y est pas : il faut déjà l'accord de tous.
+const THEMES = [
+  { nom: t('Temps de jeu', 'Playtime'), liste: [['heures', t('Heures jouées', 'Hours played')], ['activite', t('Activité récente', 'Recent activity')], ['plateformes', t('Steam Deck, Linux et Mac', 'Steam Deck, Linux and Mac')]] },
+  { nom: t('Bibliothèque', 'Library'), liste: [['bibliotheque', t('Jeux possédés', 'Games owned')], ['genres', t('Genres et studios', 'Genres and studios')], ['gouts', t('Goûts', 'Tastes')], ['argent', t('Valeur en euros', 'Value in euros')], ['wishlist', t('Wishlist', 'Wishlist')]] },
+  { nom: t('Joueurs', 'Players'), liste: [['evaluations', t('Évaluations écrites', 'Reviews written')], ['profil', t('Profil Steam', 'Steam profile')], ['amis', t('Amis', 'Friends')], ['succes', t('Succès', 'Achievements')], ['kills', t('Kills', 'Kill counts')]] },
+  { nom: t('Culture jeu vidéo', 'Video game knowledge'), liste: [['devine', t('Jeu à deviner', 'Guess the game')], ['culture', t('Sorties, studios et prix', 'Releases, studios and prices')], ['notes', t('Notes des jeux', 'Game ratings')], ['histoire', t('Histoire du jeu vidéo', 'Video game history')]] },
+].map(({ nom: famille, liste }) => ({ nom: famille, themes: liste.map(([id, x]) => ({ id, nom: x })) }));
+const IDS_THEMES = THEMES.flatMap((f) => f.themes.map((x) => x.id));
+
 // ---------- Tirage des questions ----------
 const empreinte = (q) => crypto.createHash('sha256').update(q.text.fr + (dans(q.citation?.texte, 'fr') || '')).digest('base64url').slice(0, 8);
 
-// eviter : empreintes des questions déjà posées dans ce salon
-function generateQuestions(ctx, n = NB_QUESTIONS, eviter = []) {
+// eviter : empreintes des questions déjà posées dans ce salon ; exclus : catégories bannies par l'hôte
+function generateQuestions(ctx, n = NB_QUESTIONS, eviter = [], exclus = []) {
+  const permises = Object.keys(CATEGORIES).filter((c) => !exclus.includes(c));
+  const permisesGenerales = GENERALES.filter((c) => permises.includes(c));
   const interdits = new Set(eviter);
   const out = [];
   const fait = new Set();      // générateurs déjà utilisés
   const parCat = new Map();
   let nombres = 0;
   const part = (x) => Math.max(1, round(x * n / NB_QUESTIONS));
+  // Moins il reste de catégories, plus chacune peut servir
+  const maxParCategorie = Math.max(part(MAX_PAR_CATEGORIE), Math.ceil(2 * n / permises.length));
+  const maxGenerales = Math.max(part(MAX_GENERALES), Math.ceil(n * permisesGenerales.length / permises.length));
 
   const essayer = (cat, gen, essais = 4) => {
     for (let k = 0; k < essais; k++) {
@@ -1010,22 +1024,22 @@ function generateQuestions(ctx, n = NB_QUESTIONS, eviter = []) {
     return false;
   };
 
-  for (let k = 0; k < part(MIN_EVALUATIONS) && out.length < n; k++) essayer('evaluations', 'quiEvaluation', 12);
+  for (let k = 0; permises.includes('evaluations') && k < part(MIN_EVALUATIONS) && out.length < n; k++) essayer('evaluations', 'quiEvaluation', 12);
   // Puis des questions générales, qui marchent même avec des profils privés
   const generales = () => somme(GENERALES, (c) => parCat.get(c));
-  for (let k = 0; k < 40 && generales() < part(MIN_GENERALES) && out.length < n; k++) {
-    const cat = pick(GENERALES);
+  for (let k = 0; permisesGenerales.length && k < 40 && generales() < part(MIN_GENERALES) && out.length < n; k++) {
+    const cat = pick(permisesGenerales);
     const gen = pick(Object.keys(CATEGORIES[cat]).filter((g) => !fait.has(g)));
     if (gen && (parCat.get(cat) || 0) < 2) essayer(cat, gen);
   }
   // 1er passage : chaque type au plus une fois, catégories équilibrées, 40 % de champs libres au plus. 2e passage : on complète.
   for (const strict of [true, false]) {
-    for (let tour = 0; tour < 12 && out.length < n; tour++) {
+    for (let tour = 0; tour < n && out.length < n; tour++) {
       let avance = false;
-      for (const cat of shuffle(Object.keys(CATEGORIES))) {
+      for (const cat of shuffle(permises)) {
         if (out.length >= n) break;
-        if (strict && (parCat.get(cat) || 0) >= part(MAX_PAR_CATEGORIE)) continue;
-        if (strict && GENERALES.includes(cat) && generales() >= part(MAX_GENERALES)) continue;
+        if (strict && (parCat.get(cat) || 0) >= maxParCategorie) continue;
+        if (strict && GENERALES.includes(cat) && generales() >= maxGenerales) continue;
         for (const gen of shuffle(Object.keys(CATEGORIES[cat]))) {
           if (strict && fait.has(gen)) continue;
           const avant = out.length;
@@ -1133,4 +1147,4 @@ function noter(q, reponses, duree) {
   }));
 }
 
-module.exports = { memeLicence, ressemblance, BAREME, bonusVitesse, noter, CATEGORIES, prepareGame, generateQuestions, sansPartis, toPublic, toReveal, lireReponse, scoreAnswer };
+module.exports = { memeLicence, ressemblance, BAREME, bonusVitesse, noter, CATEGORIES, THEMES, IDS_THEMES, prepareGame, generateQuestions, sansPartis, toPublic, toReveal, lireReponse, scoreAnswer };
